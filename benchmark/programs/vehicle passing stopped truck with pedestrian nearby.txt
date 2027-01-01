@@ -1,0 +1,71 @@
+# The overall description for the scenario we want to find.
+
+# 1. Get all relevant object categories from the dataset logs.
+#    We need all vehicles to filter for trucks and other moving vehicles,
+#    and all pedestrians.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 2. Identify all trucks.
+#    We use is_category to filter the 'VEHICLE' supercategory for 'TRUCK' specific objects.
+trucks = is_category(all_vehicles, log_dir, category='TRUCK')
+
+# 3. Identify which of these trucks are stopped.
+#    The 'stationary' function returns objects that moved less than 2m over their observation.
+stopped_trucks = stationary(trucks, log_dir)
+
+# 4. Identify vehicles that are *not* trucks and are actively moving.
+#    These will be our potential "passing vehicles".
+#    First, get all vehicles that are not classified as 'TRUCK'.
+non_truck_vehicles = scenario_not(is_category)(all_vehicles, log_dir, category='TRUCK')
+#    Then, filter these non-truck vehicles to ensure they are moving.
+#    scenario_not(stationary) returns objects that are not stationary, i.e., moving.
+moving_non_truck_vehicles = scenario_not(stationary)(non_truck_vehicles, log_dir)
+
+# 5. Filter the stopped trucks to only include those that have a pedestrian nearby.
+#    'near_objects' identifies track candidates (stopped_trucks) that are close to related candidates (pedestrians).
+#    A distance_thresh of 10 meters is chosen as a reasonable definition of "nearby" for a pedestrian.
+#    min_objects=1 ensures at least one pedestrian is present.
+stopped_trucks_with_peds_nearby = near_objects(stopped_trucks, pedestrians, log_dir, distance_thresh=10, min_objects=1)
+
+# 6. Identify the "passing vehicles" which are passing the specific 'stopped_trucks_with_peds_nearby'.
+#    A "passing" event is defined as a moving vehicle crossing the side midplane of a stopped truck.
+#    We use 'being_crossed_by' where the 'stopped_trucks_with_peds_nearby' are the objects being crossed (track_candidates)
+#    and 'moving_non_truck_vehicles' are the objects doing the crossing (related_candidates).
+#    'reverse_relationship' is used to get the 'moving_non_truck_vehicles' as the final output (top-level tracks).
+#    'direction' specifies which side of the truck is being crossed ('left' or 'right').
+#    'in_direction' specifies the rotational direction of crossing; based on examples, 'clockwise' for left pass and 'counterclockwise' for right pass.
+#    'forward_thresh' and 'lateral_thresh' define the extent of the crossing zone relative to the truck.
+#    We consider both left and right side passes.
+
+# Vehicles passing on the left side of the stopped truck.
+# The truck's left midplane is crossed by the passing vehicle.
+passing_vehicles_left_side = reverse_relationship(being_crossed_by)(
+    stopped_trucks_with_peds_nearby,
+    moving_non_truck_vehicles,
+    log_dir,
+    direction='left',
+    in_direction='clockwise', # Following the convention from the example 'overtaking_on_left'
+    forward_thresh=10, # How far in front/behind the truck the crossing is considered
+    lateral_thresh=5   # How far laterally from the truck's side the crossing extends
+)
+
+# Vehicles passing on the right side of the stopped truck.
+# The truck's right midplane is crossed by the passing vehicle.
+passing_vehicles_right_side = reverse_relationship(being_crossed_by)(
+    stopped_trucks_with_peds_nearby,
+    moving_non_truck_vehicles,
+    log_dir,
+    direction='right',
+    in_direction='counterclockwise', # Mirroring the convention for left side pass
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# 7. Combine the results from left and right side passes to get all instances of passing vehicles.
+#    'scenario_or' merges the two sets of passing vehicles and their associated timestamps.
+final_passing_vehicles = scenario_or([passing_vehicles_left_side, passing_vehicles_right_side])
+
+# 8. Output the identified scenario.
+#    This function will save the results in an evaluation-ready format.
+output_scenario(final_passing_vehicles, description, log_dir, output_dir)

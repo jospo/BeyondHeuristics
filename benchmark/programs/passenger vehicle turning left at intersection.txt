@@ -1,0 +1,30 @@
+# Define the description for the scenario
+
+# 1. Get all objects belonging to the "REGULAR_VEHICLE" category.
+# This identifies all passenger vehicles in the dataset.
+regular_vehicles = get_objects_of_category(log_dir, category='REGULAR_VEHICLE')
+
+# 2. Filter the regular vehicles to find those that are turning left.
+# The 'turning' function with direction='left' directly captures this condition.
+turning_left_vehicles = turning(regular_vehicles, log_dir, direction='left')
+
+# 3. Filter the left-turning vehicles to find those that are at an intersection.
+# The 'on_intersection' function identifies objects located on an intersection.
+vehicles_at_intersection = on_intersection(turning_left_vehicles, log_dir)
+
+# 4. Combine all conditions using scenario_and.
+# This ensures that only vehicles that are *both* turning left *and* on an intersection
+# are included in the final result.
+# Note: The order of filtering functions can sometimes matter for efficiency,
+# but for correctness with scenario_and, it's about the intersection of results.
+# Here, `vehicles_at_intersection` already implies `turning_left_vehicles`,
+# and `turning_left_vehicles` implies `regular_vehicles`.
+# So, the result of `vehicles_at_intersection` directly satisfies all criteria.
+# A more explicit `scenario_and` would be:
+# final_result = scenario_and([regular_vehicles, turning_left_vehicles, vehicles_at_intersection])
+# However, since `on_intersection` and `turning` operate on subsets,
+# the last filter applied will effectively be the intersection of all.
+passenger_vehicle_turning_left_at_intersection = vehicles_at_intersection
+
+# Output the identified scenario
+output_scenario(passenger_vehicle_turning_left_at_intersection, description, log_dir, output_dir)

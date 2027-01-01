@@ -1,0 +1,35 @@
+# Define the scenario description
+
+# 1. Get all vehicles in the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Identify vehicles that are making a left lane change.
+# The 'changing_lanes' function directly supports filtering by direction.
+left_lane_changing_vehicles = changing_lanes(all_vehicles, log_dir, direction='left')
+
+# 3. Identify vehicles that have another vehicle to their right.
+# We need to find vehicles from the 'all_vehicles' set that are to the right of 'left_lane_changing_vehicles'.
+# The 'has_objects_in_relative_direction' function is suitable for this.
+# We want to check if the 'left_lane_changing_vehicles' have 'all_vehicles' (excluding themselves implicitly by the function's logic)
+# to their right.
+# Setting min_number=1 ensures at least one vehicle is to the right.
+# Using a reasonable 'within_distance' and 'lateral_thresh' to define "to the right" in an adjacent lane.
+# A lateral_thresh of 5m is generous enough for an adjacent lane.
+# A within_distance of 50m is a reasonable range for detection.
+vehicles_with_right_vehicle = has_objects_in_relative_direction(
+    track_candidates=left_lane_changing_vehicles, # We are interested in these vehicles
+    related_candidates=all_vehicles,              # Checking for these around the track_candidates
+    log_dir=log_dir,
+    direction='right',
+    min_number=1,
+    within_distance=50,                           # Vehicle to the right can be up to 50m away
+    lateral_thresh=5                              # Vehicle to the right should be within 5m laterally (adjacent lane)
+)
+
+# 4. Combine both conditions using scenario_and.
+# The `scenario_and` function will return only those vehicles that are both
+# making a left lane change AND have a vehicle to their right.
+final_scenario = scenario_and([left_lane_changing_vehicles, vehicles_with_right_vehicle])
+
+# Output the identified scenario
+output_scenario(final_scenario, description, log_dir, output_dir)

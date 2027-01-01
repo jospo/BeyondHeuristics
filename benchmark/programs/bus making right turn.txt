@@ -1,0 +1,14 @@
+# Define the description for the scenario
+
+# Get all objects of the 'BUS' category from the dataset
+buses = get_objects_of_category(log_dir, category='BUS')
+
+# Filter the buses to find those that are making a right turn
+# The 'turning' function takes track_candidates, log_dir, and a direction.
+# We specify 'right' for the direction.
+right_turning_buses = turning(buses, log_dir, direction='right')
+
+# Output the identified scenario to a file
+# The output_scenario function takes the filtered scenario dictionary,
+# a description, log_dir, and output_dir.
+output_scenario(right_turning_buses, description, log_dir, output_dir)

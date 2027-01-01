@@ -1,0 +1,28 @@
+# Define the scenario description as requested.
+
+# 1. Get all pedestrian objects from the dataset.
+peds = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 2. Get the ego vehicle object, which the pedestrians will be watching.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 3. Identify pedestrians that are performing a turning maneuver.
+# The 'direction=None' argument means we are looking for pedestrians turning either left or right,
+# as the description does not specify a particular turning direction.
+turning_peds = turning(peds, log_dir, direction=None)
+
+# 4. From the identified turning pedestrians, filter for those who are "watching" (facing toward) the ego vehicle.
+# The 'within_angle' parameter defines the angular range (in degrees) on either side of the track_candidate's
+# forward axis within which the related_candidate must lie. A default of 22.5 degrees (total 45-degree field of view)
+# is precise enough to imply a pedestrian is "watching" or has their attention directed towards the ego vehicle.
+# 'max_distance' ensures the ego vehicle is within a reasonable range to be actively watched.
+pedestrians_turning_and_watching_ego = facing_toward(
+    turning_peds,           # These are the pedestrians that are turning.
+    ego_vehicle,            # This is the object they should be watching.
+    log_dir,
+    within_angle=22.5,      # A relatively narrow angle to imply focused attention/watching.
+    max_distance=50         # A reasonable maximum distance for active watching.
+)
+
+# 5. Output the identified scenario instances.
+output_scenario(pedestrians_turning_and_watching_ego, description, log_dir, output_dir)

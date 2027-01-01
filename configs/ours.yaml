@@ -1,0 +1,12 @@
+# Our model: like "clean", but the agent histories get noise as measured on tracker output.
+defaults:
+  - clean
+  - _self_
+
+output: outputs/train_ours_seed${seed}
+
+noise:
+  position_std: 0.27     # metres
+  heading_std_deg: 2.7
+  flip_prob: 0.12        # heading turned by 180 degrees
+  dropout_prob: 0.122    # missing frames

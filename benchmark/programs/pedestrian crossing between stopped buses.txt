@@ -1,0 +1,77 @@
+# Description: pedestrian crossing between stopped buses
+
+# 1. Get all pedestrian objects
+peds = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 2. Get all bus objects
+buses = get_objects_of_category(log_dir, category='BUS')
+
+# 3. Identify stopped buses
+# A bus is considered stopped if it is stationary.
+stopped_buses = stationary(buses, log_dir)
+
+# 4. Identify pedestrians that are actively "crossing" a stopped bus.
+# The 'being_crossed_by' function identifies objects (track_candidates) that are
+# being crossed by other objects (related_candidates).
+# To find pedestrians who are crossing buses, we use 'reverse_relationship'.
+# This makes pedestrians the primary tracks and finds instances where they
+# cross the midplane of a stopped bus.
+# We assume "crossing" typically happens in front of the bus, hence direction='forward'.
+# The default forward_thresh=10 and lateral_thresh=5 for being_crossed_by are suitable
+# for detecting a pedestrian crossing in the vicinity of a vehicle.
+peds_actively_crossing_buses = reverse_relationship(being_crossed_by)(
+    stopped_buses,  # These are the objects being crossed
+    peds,           # These are the objects doing the crossing (pedestrians)
+    log_dir,
+    direction="forward" # Pedestrian crosses the forward midplane of the bus
+)
+
+# 5. Identify pedestrians that are spatially "between" two stopped buses.
+# This means a pedestrian has at least one stopped bus in front of them AND
+# at least one stopped bus behind them, from the pedestrian's point of view.
+# We use 'get_objects_in_relative_direction' with specific distance and lateral thresholds
+# to ensure the buses are relevantly positioned (not too far or too much to the side).
+
+# 5a. Find pedestrians that have a stopped bus in front of them.
+# 'peds' are the 'track_candidates' (our objects of interest), and 'stopped_buses' are the 'related_candidates'.
+# 'direction='forward'' means from the pedestrian's perspective.
+# 'within_distance=10' ensures the bus is relatively close to the pedestrian (within 10 meters).
+# 'lateral_thresh=5' ensures the bus is laterally aligned with the pedestrian's path (within 5 meters of the sides).
+peds_with_bus_in_front = get_objects_in_relative_direction(
+    peds,
+    stopped_buses,
+    log_dir,
+    direction='forward',
+    within_distance=10,
+    lateral_thresh=5
+)
+
+# 5b. Find pedestrians that have a stopped bus behind them.
+# Similar to 5a, but checking for a bus in the 'backward' direction from the pedestrian's perspective.
+peds_with_bus_behind = get_objects_in_relative_direction(
+    peds,
+    stopped_buses,
+    log_dir,
+    direction='backward',
+    within_distance=10,
+    lateral_thresh=5
+)
+
+# 5c. Combine the two conditions to find pedestrians that are spatially between at least two stopped buses.
+# 'scenario_and' ensures that a pedestrian is identified only if they meet both conditions
+# (having a bus in front AND a bus behind) at the same timestamp.
+peds_between_two_stopped_buses = scenario_and([
+    peds_with_bus_in_front,
+    peds_with_bus_behind
+])
+
+# 6. Combine the "crossing" and "between" conditions.
+# The final result includes only those pedestrians who are both actively crossing a stopped bus
+# AND are spatially located between two stopped buses simultaneously.
+final_peds_crossing_between_buses = scenario_and([
+    peds_actively_crossing_buses,
+    peds_between_two_stopped_buses
+])
+
+# Output the scenario results
+output_scenario(final_peds_crossing_between_buses, description, log_dir, output_dir)

@@ -1,0 +1,21 @@
+# "Clean" model of the paper: trained on ground-truth tracks without noise.
+tracks_dir: data/tracks/ground_truth  # <split>/<log>/sm_annotations.feather
+labels_dir: data/labels               # <split>/<log>.parquet, from generate_labels.py
+sensor_root: data/argoverse2/sensor
+emp_checkpoint: checkpoints/empm.ckpt # public EMP-M weights
+output: outputs/train_clean_seed${seed}
+
+noise: null
+
+seed: 2333
+epochs: 50
+samples_per_epoch: 12000
+batch_size: 8
+learning_rate: 1.0e-3
+weight_decay: 1.0e-4
+workers: 8
+validation_logs: 30
+
+hydra:
+  run:
+    dir: ${output}

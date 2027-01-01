@@ -1,0 +1,63 @@
+
+# 1. Get all pedestrians in the dataset
+peds = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 2. Filter for pedestrians that are stationary (i.e., "waiting")
+waiting_peds = stationary(peds, log_dir)
+
+# 3. Refine "waiting pedestrians" by ensuring they are at a pedestrian crossing or near an intersection.
+# This makes the "waiting" context more relevant to a vehicle's interaction.
+# Pedestrians within 2 meters of a pedestrian crossing.
+waiting_peds_at_crossing = at_pedestrian_crossing(waiting_peds, log_dir, within_distance=2)
+# Pedestrians within 5 meters of an intersection.
+waiting_peds_near_intersection = near_intersection(waiting_peds, log_dir, threshold=5)
+# Combine these two conditions: a pedestrian is "relevant waiting" if they are stationary AND
+# either at a crossing OR near an intersection.
+relevant_waiting_peds = scenario_or([waiting_peds_at_crossing, waiting_peds_near_intersection])
+
+# 4. Get all vehicles in the dataset
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 5. Filter for vehicles that are turning right
+turning_right_vehicles = turning(vehicles, log_dir, direction='right')
+
+# 6. Identify turning right vehicles that have a relevant waiting pedestrian directly in their forward path.
+# This covers scenarios where a pedestrian might be on a crosswalk the vehicle is about to turn across.
+# - min_number=1, max_number=1 ensures we are looking for a single pedestrian.
+# - within_distance=10: The pedestrian is within 10 meters directly in front of the vehicle.
+# - lateral_thresh=3: The pedestrian is within 3 meters laterally (left/right) of the vehicle's centerline,
+#   keeping them roughly in the vehicle's path or adjacent lane.
+vehicles_with_peds_forward = has_objects_in_relative_direction(
+    turning_right_vehicles,
+    relevant_waiting_peds,
+    log_dir,
+    direction='forward',
+    min_number=1,
+    max_number=1,
+    within_distance=10,
+    lateral_thresh=3
+)
+
+# 7. Identify turning right vehicles that have a relevant waiting pedestrian to their right, near the corner.
+# This covers scenarios where a pedestrian might be on the sidewalk at the corner the vehicle is turning around.
+# - min_number=1, max_number=1 ensures we are looking for a single pedestrian.
+# - within_distance=5: The pedestrian is within 5 meters to the right of the vehicle.
+# - lateral_thresh=5: The pedestrian is within 5 meters forward or backward from the vehicle's front/back extent,
+#   placing them roughly alongside the vehicle as it makes the turn.
+vehicles_with_peds_right = has_objects_in_relative_direction(
+    turning_right_vehicles,
+    relevant_waiting_peds,
+    log_dir,
+    direction='right',
+    min_number=1,
+    max_number=1,
+    within_distance=5,
+    lateral_thresh=5
+)
+
+# 8. Combine the two conditions: a vehicle qualifies if it's turning right AND has a relevant waiting pedestrian
+# either in its forward path OR to its right.
+vehicle_turning_right_with_ped_waiting = scenario_or([vehicles_with_peds_forward, vehicles_with_peds_right])
+
+# 9. Output the identified scenario
+output_scenario(vehicle_turning_right_with_ped_waiting, description, log_dir, output_dir)

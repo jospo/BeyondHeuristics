@@ -1,0 +1,34 @@
+# Define the description for the scenario.
+
+# 1. Get all objects of category 'BICYCLE'.
+all_bicycles = get_objects_of_category(log_dir, category='BICYCLE')
+
+# 2. Get all objects of category 'VEHICLE'.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 3. Filter bicycles to only those that are currently on an intersection.
+bicycles_on_intersection = on_intersection(all_bicycles, log_dir)
+
+# 4. Filter vehicles to only those that are currently on an intersection.
+vehicles_on_intersection = on_intersection(all_vehicles, log_dir)
+
+# 5. Identify bicycles that are crossing the path of vehicles at an intersection.
+# The 'being_crossed_by' function identifies track_candidates that are being crossed by related_candidates.
+# To find 'bicycles crossing vehicle path', the vehicles are being crossed by bicycles.
+# So, for the internal call to being_crossed_by:
+#   track_candidates = vehicles_on_intersection
+#   related_candidates = bicycles_on_intersection
+# The 'direction="forward"' specifies that the bicycle must cross the vehicle's forward midplane,
+# which aligns with the idea of crossing in front of its path.
+# We use 'reverse_relationship' because we want the output to be the 'bicycles' (the ones doing the crossing),
+# not the 'vehicles' (the ones being crossed).
+# The default forward_thresh=10 and lateral_thresh=5 for being_crossed_by are suitable for defining a path crossing.
+crossing_bicycles_at_intersection = reverse_relationship(being_crossed_by)(
+    bicycles_on_intersection,  # These are the objects we want in the final output (bicycles)
+    vehicles_on_intersection,  # These are the objects whose paths are being crossed (vehicles)
+    log_dir,
+    direction='forward'  # The bicycle crosses in front of the vehicle.
+)
+
+# Output the identified scenario.
+output_scenario(crossing_bicycles_at_intersection, description, log_dir, output_dir)

@@ -1,0 +1,19 @@
+
+# 1. Get all objects of category 'VEHICLE'
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Identify vehicles that are changing lanes to the right
+# The `changing_lanes` function directly supports specifying the direction.
+changing_lanes_right = changing_lanes(vehicles, log_dir, direction='right')
+
+# 3. Identify vehicles that are accelerating
+# The `accelerating` function identifies forward acceleration.
+# As per the function description, "Values over 1.0 reliably indicates accelerating."
+accelerating_vehicles = accelerating(vehicles, log_dir, min_accel=1.0)
+
+# 4. Combine the conditions: the vehicle must be accelerating AND changing lanes to the right.
+# We use scenario_and to find the intersection of vehicles that satisfy both conditions.
+accelerating_changing_lanes_right = scenario_and([changing_lanes_right, accelerating_vehicles])
+
+# 5. Output the identified instances
+output_scenario(accelerating_changing_lanes_right, description, log_dir, output_dir)

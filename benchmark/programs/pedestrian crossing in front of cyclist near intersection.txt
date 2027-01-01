@@ -1,0 +1,37 @@
+# Description: pedestrian crossing in front of cyclist near intersection
+
+# Step 1: Get all pedestrians and all cyclists.
+# We assume 'BICYCLIST' for "cyclist" as it implies a person capable of crossing,
+# rather than just a stationary bicycle.
+all_peds = get_objects_of_category(log_dir, category='PEDESTRIAN')
+all_cyclists = get_objects_of_category(log_dir, category='BICYCLIST')
+
+# Step 2: Filter the cyclists to ensure they are near an intersection.
+# This is a prerequisite for a cyclist to be involved in the described event.
+cyclists_near_intersection = near_intersection(all_cyclists, log_dir)
+
+# Step 3: Identify pedestrians who are crossing in front of these specific cyclists (who are near an intersection).
+# The `being_crossed_by` function identifies `track_candidates` that are being crossed by `related_candidates`.
+# To find the `pedestrians` who are doing the crossing, we set `cyclists_near_intersection` as the `track_candidates`
+# (the objects being crossed) and `all_peds` as the `related_candidates` (the objects doing the crossing).
+# `direction='forward'` specifies that the pedestrian crosses the cyclist's forward midplane,
+# accurately capturing "crossing in front of".
+# `reverse_relationship` then flips the output, so the `pedestrians` become the top-level keys,
+# and the `cyclists` they are crossing become the related candidates in the dictionary values.
+peds_crossing_near_intersection_cyclists = reverse_relationship(being_crossed_by)(
+    cyclists_near_intersection,  # Track candidates: Cyclists who are near an intersection
+    all_peds,                    # Related candidates: All pedestrians
+    log_dir,
+    direction='forward'          # Pedestrian crosses in front of the cyclist
+)
+
+# Step 4: Finally, from the pedestrians identified in Step 3, filter them further to ensure
+# that they (the pedestrians themselves) are also near an intersection.
+# This step ensures that all three conditions of the description are met for the output pedestrians:
+# 1. The pedestrian is crossing a cyclist in front.
+# 2. The cyclist being crossed is near an intersection (from Step 2).
+# 3. The pedestrian doing the crossing is also near an intersection (from this step).
+final_peds_scenario = near_intersection(peds_crossing_near_intersection_cyclists, log_dir)
+
+# Step 5: Output the scenario.
+output_scenario(final_peds_scenario, description, log_dir, output_dir)

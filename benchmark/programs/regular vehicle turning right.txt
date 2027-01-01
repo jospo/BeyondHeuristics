@@ -1,0 +1,14 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects of the category 'REGULAR_VEHICLE'
+# The `get_objects_of_category` function is used to retrieve all tracks belonging to this category.
+regular_vehicles = get_objects_of_category(log_dir, category='REGULAR_VEHICLE')
+
+# Step 2: Filter the regular vehicles to find those that are turning right.
+# The `turning` function is designed to identify objects making a turn in a specified direction.
+# We set the 'direction' argument to 'right' to find right turns.
+regular_vehicles_turning_right = turning(regular_vehicles, log_dir, direction='right')
+
+# Step 3: Output the identified scenario.
+# The `output_scenario` function saves the results in the required format.
+output_scenario(regular_vehicles_turning_right, description, log_dir, output_dir)

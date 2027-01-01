@@ -1,0 +1,56 @@
+# description: vehicle passing stopped school bus
+# Get all school bus objects
+school_buses = get_objects_of_category(log_dir, category='SCHOOL_BUS')
+
+# Identify school buses that are stopped.
+# The `has_velocity` function with `max_velocity=0.5` is used to identify temporarily stopped objects,
+# as "stationary objects may have a velocity up to 0.5 m/s due to annotation jitter".
+stopped_school_buses = has_velocity(school_buses, log_dir, max_velocity=0.5)
+
+# Get all general vehicle objects.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Filter out the school buses from the general vehicle category to get only other vehicles
+# that could potentially pass a school bus.
+non_school_buses = scenario_not(is_category)(all_vehicles, log_dir, category='SCHOOL_BUS')
+
+# Ensure that the "passing" vehicles are actually moving, as a stopped vehicle cannot pass.
+moving_non_school_buses = has_velocity(non_school_buses, log_dir, min_velocity=0.5)
+
+# Further filter moving non-school-buses to ensure they are heading in the same general direction
+# as the stopped school buses. This prevents identifying vehicles going in opposite directions
+# as "passing" (e.g., vehicles crossing an intersection).
+# The stopped school bus still has an orientation, which `heading_in_relative_direction_to` uses.
+same_direction_moving_vehicles = heading_in_relative_direction_to(
+    moving_non_school_buses,
+    stopped_school_buses,
+    log_dir,
+    direction='same'  # Ensures the passing vehicle is traveling in a direction 0-45 degrees from the bus's heading.
+)
+
+# Identify when a moving, same-direction non-school-bus vehicle "passes" a stopped school bus.
+# "Passing" is defined using `being_crossed_by`. We consider a vehicle to be passing if its centroid
+# crosses the forward half-midplane of the stopped school bus.
+# `track_candidates`: `stopped_school_buses` (the object being passed).
+# `related_candidates`: `same_direction_moving_vehicles` (the object doing the passing).
+# `direction='forward'`: The midplane is set at the front of the school bus.
+# `in_direction='either'`: The crossing can happen from any lateral direction (left or right).
+# `forward_thresh=5`: The midplane extends 5 meters from the front edge of the bus. This means the
+#                     passing vehicle must move at least 5 meters past the front of the bus to be considered
+#                     to have "passed" it.
+# `lateral_thresh=5`: The passing event must occur within 5 meters laterally from the bus's center.
+#                     This limits the passing to adjacent lanes or very close proximity, avoiding distant vehicles.
+# We use `reverse_relationship` because the problem asks for the "vehicle passing", meaning the output
+# dictionary should have the passing vehicles as keys, not the buses being passed.
+vehicles_passing_stopped_school_bus = reverse_relationship(being_crossed_by)(
+    stopped_school_buses,
+    same_direction_moving_vehicles,
+    log_dir,
+    direction='forward',
+    in_direction='either',
+    forward_thresh=5,
+    lateral_thresh=5
+)
+
+# Output the identified scenario.
+output_scenario(vehicles_passing_stopped_school_bus, description, log_dir, output_dir)

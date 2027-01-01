@@ -1,0 +1,42 @@
+# Define the scenario: ego vehicle approaching intersection with crossing dog
+
+# Step 1: Get the ego vehicle.
+# The EGO_VEHICLE category represents the data-collecting vehicle.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# Step 2: Identify when the ego vehicle is approaching an intersection.
+# We use 'near_intersection' with a threshold of 15 meters to define "approaching".
+# This captures moments when the ego is close to, but not necessarily on, an intersection.
+ego_approaching_intersection = near_intersection(ego_vehicle, log_dir, threshold=15)
+
+# Step 3: Get all dog objects in the dataset.
+dogs = get_objects_of_category(log_dir, category='DOG')
+
+# Step 4: Identify when a dog is crossing in front of the ego vehicle.
+# The 'being_crossed_by' function determines when 'related_candidates' (dogs) cross
+# the path of 'track_candidates' (ego_vehicle).
+# 'direction="forward"' specifies that the dog must cross the ego's forward path.
+# 'forward_thresh=20' means the crossing event is considered if it happens up to 20 meters
+# in front of the ego vehicle.
+# 'lateral_thresh=5' specifies the maximum lateral distance from the ego's center
+# for the crossing to be considered relevant (e.g., within a lane or adjacent lane).
+ego_being_crossed_by_dog = being_crossed_by(
+    ego_vehicle,
+    dogs,
+    log_dir,
+    direction='forward',
+    forward_thresh=20,  # Dog crossing up to 20m ahead of the ego.
+    lateral_thresh=5    # Dog crossing within 5m laterally of the ego's center.
+)
+
+# Step 5: Combine the conditions using scenario_and.
+# We want to find timestamps where the ego vehicle is both "approaching an intersection"
+# AND "a dog is crossing in front of it".
+# 'scenario_and' returns the intersection of tracks and timestamps from the input dictionaries.
+ego_approaching_intersection_with_crossing_dog = scenario_and([
+    ego_approaching_intersection,
+    ego_being_crossed_by_dog
+])
+
+# Step 6: Output the identified scenario.
+output_scenario(ego_approaching_intersection_with_crossing_dog, description, log_dir, output_dir)

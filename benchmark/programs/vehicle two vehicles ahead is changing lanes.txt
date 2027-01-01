@@ -1,0 +1,56 @@
+# Define the description of the scenario
+
+# 1. Get all vehicles in the dataset. This will serve as the pool of candidates.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Get the ego vehicle. This is our primary reference point.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 3. Identify the vehicle immediately ahead of the ego vehicle.
+# We use reverse_relationship with get_objects_in_relative_direction.
+# This allows us to make the 'related_candidates' (the vehicles ahead) the 'track_candidates'
+# in the output dictionary.
+# So, we are looking for vehicles (from all_vehicles) that have the ego_vehicle
+# *behind* them (direction='backward').
+# We specify max_number=1 to ensure we only get the *immediately* preceding vehicle.
+# A lateral_thresh of 5m is used to restrict the search to vehicles generally in the same lane or adjacent lanes.
+first_vehicle_ahead_of_ego = reverse_relationship(get_objects_in_relative_direction)(
+    all_vehicles,  # These are the potential vehicles that could be immediately ahead of ego
+    ego_vehicle,   # This is the object we are relative to (ego vehicle)
+    log_dir,
+    direction='backward',  # From the perspective of 'all_vehicles', ego is behind them.
+    max_number=1,          # We want only the single closest vehicle where ego is behind it.
+    within_distance=50,    # Ego must be within 50 meters behind the candidate vehicle.
+    lateral_thresh=5       # Lateral distance threshold to ensure it's roughly in the same path/lane.
+)
+# The output `first_vehicle_ahead_of_ego` will now have the UUIDs of the vehicles
+# immediately ahead of the ego vehicle as its top-level keys.
+
+# 4. Identify the vehicle immediately ahead of the 'first_vehicle_ahead_of_ego'.
+# This vehicle is effectively "two vehicles ahead" of the ego vehicle.
+# We apply the same logic using reverse_relationship.
+vehicle_two_ahead_of_ego = reverse_relationship(get_objects_in_relative_direction)(
+    all_vehicles,             # These are the potential vehicles that could be two ahead
+    first_vehicle_ahead_of_ego, # This is our new reference object (the vehicle one ahead)
+    log_dir,
+    direction='backward',     # From the perspective of the 'vehicle two ahead', 'first_vehicle_ahead_of_ego' is behind it.
+    max_number=1,             # We want only the single closest vehicle where 'first_vehicle_ahead_of_ego' is behind it.
+    within_distance=50,       # The 'first_vehicle_ahead_of_ego' must be within 50 meters behind the candidate vehicle.
+    lateral_thresh=5          # Lateral distance threshold for general lane alignment.
+)
+# The output `vehicle_two_ahead_of_ego` will have the UUIDs of the vehicles
+# two positions ahead of the ego vehicle as its top-level keys.
+
+# 5. Identify all vehicles that are changing lanes.
+# This function directly returns a dictionary with the UUIDs of vehicles changing lanes as keys.
+changing_lane_vehicles = changing_lanes(all_vehicles, log_dir)
+
+# 6. Combine the two conditions using scenario_and:
+#    - The vehicle is identified as "two vehicles ahead of ego"
+#    - The vehicle is identified as "changing lanes"
+# `scenario_and` will return only the vehicles (UUIDs) that are present in both input dictionaries
+# at the same timestamps.
+final_result = scenario_and([vehicle_two_ahead_of_ego, changing_lane_vehicles])
+
+# 7. Output the identified scenario.
+output_scenario(final_result, description, log_dir, output_dir)

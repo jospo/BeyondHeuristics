@@ -1,0 +1,26 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects that are generally considered vehicles (cars, trucks, buses, etc.).
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Get all objects that are specifically buses.
+buses = get_objects_of_category(log_dir, category='BUS')
+
+# Step 3: Filter the general 'all_vehicles' to exclude buses.
+# This ensures that the 'vehicle' in our description is distinct from the 'bus' it's sharing a lane with.
+# We are looking for a vehicle *other than* a bus.
+other_vehicles = scenario_not(is_category)(all_vehicles, log_dir, category='BUS')
+
+# Step 4: Identify which of these 'other_vehicles' are performing a left turn.
+left_turning_vehicles = turning(other_vehicles, log_dir, direction='left')
+
+# Step 5: From the 'left_turning_vehicles', identify those that are currently on an intersection.
+vehicles_turning_left_at_intersection = on_intersection(left_turning_vehicles, log_dir)
+
+# Step 6: Identify which of these 'vehicles_turning_left_at_intersection' are sharing a lane with a bus.
+# The 'track_candidates' are our specific vehicles, and 'related_candidates' are the buses.
+# This function returns the track candidates that are in the same lane as any of the related candidates.
+final_scenario_objects = in_same_lane(vehicles_turning_left_at_intersection, buses, log_dir)
+
+# Step 7: Output the identified scenario instances.
+output_scenario(final_scenario_objects, description, log_dir, output_dir)

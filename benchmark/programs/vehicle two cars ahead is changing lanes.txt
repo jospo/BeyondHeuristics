@@ -1,0 +1,39 @@
+# Define the scenario description
+
+# 1. Get all objects of category 'VEHICLE' (which includes cars, trucks, buses, etc.)
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Get the 'EGO_VEHICLE' which serves as the reference point
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 3. Identify vehicles that are among the first two closest vehicles directly ahead of the ego vehicle.
+# We use `has_objects_in_relative_direction` with `ego_vehicle` as the track_candidates
+# and `all_vehicles` as related_candidates, looking 'forward'.
+# `max_number=2` ensures we only consider the two closest vehicles in that direction.
+# `min_number=1` means at least one vehicle must be present in the first two slots.
+# `within_distance=np.inf` ensures that the selection of the two closest is not limited by an arbitrary distance,
+# prioritizing the relative order.
+# The `reverse_relationship` wrapper is crucial here. It transforms the output
+# so that the 'related_candidates' (the vehicles ahead) become the top-level keys
+# in the resulting scenario dictionary, which is what we need for subsequent filtering.
+vehicles_first_two_ahead = reverse_relationship(has_objects_in_relative_direction)(
+    all_vehicles,  # These will become the related_candidates in the internal call, then the top-level keys after reversal
+    ego_vehicle,   # These will become the track_candidates in the internal call (ego_vehicle is looking forward)
+    log_dir,
+    direction='forward',
+    min_number=1,
+    max_number=2,
+    within_distance=np.inf
+)
+
+# 4. Identify all vehicles (from the general pool of 'all_vehicles') that are changing lanes.
+all_changing_vehicles = changing_lanes(all_vehicles, log_dir)
+
+# 5. Combine the two conditions using `scenario_and`.
+# This will return only those vehicles that are present in both `vehicles_first_two_ahead`
+# AND `all_changing_vehicles` at common timestamps.
+# This precisely identifies vehicles that are among the first two ahead of the ego vehicle AND are changing lanes.
+final_result = scenario_and([vehicles_first_two_ahead, all_changing_vehicles])
+
+# Output the identified scenario.
+output_scenario(final_result, description, log_dir, output_dir)

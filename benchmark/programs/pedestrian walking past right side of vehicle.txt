@@ -1,0 +1,49 @@
+# Define the description for the scenario
+
+# 1. Get all pedestrian and vehicle objects from the log data.
+peds = get_objects_of_category(log_dir, category='PEDESTRIAN')
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Filter pedestrians to ensure they are "walking" (i.e., have a minimum velocity).
+# A minimum velocity of 0.5 m/s is used to distinguish moving pedestrians from stationary ones.
+walking_peds = has_velocity(peds, log_dir, min_velocity=0.5)
+
+# 3. Identify pedestrians that are performing a longitudinal crossing of a vehicle.
+# This means the pedestrian's centroid crosses the vehicle's forward midplane.
+# We use reverse_relationship because we are interested in pedestrians (track_candidates)
+# crossing vehicles (related_candidates).
+# 'direction="forward"' means the midplane extends from the front of the vehicle.
+# 'forward_thresh=10' means the crossing event can be considered up to 10 meters in front/behind the vehicle.
+peds_longitudinal_crossing = reverse_relationship(being_crossed_by)(
+    vehicles,
+    walking_peds,
+    log_dir,
+    direction='forward',
+    forward_thresh=10
+)
+
+# 4. Identify pedestrians that are located to the right side of a vehicle.
+# From the pedestrian's point of view, this means a vehicle is to their 'left'.
+# 'within_distance=5' ensures the pedestrian is close to the vehicle's side.
+# 'lateral_thresh=np.inf' means the vehicle can be anywhere along the pedestrian's forward/backward axis,
+# as we are only concerned with the lateral positioning relative to the pedestrian.
+peds_laterally_right_of_vehicle = get_objects_in_relative_direction(
+    walking_peds,
+    vehicles,
+    log_dir,
+    direction='left', # Pedestrian has vehicle to its left, meaning pedestrian is to the vehicle's right.
+    within_distance=5, # Pedestrian must be within 5m laterally of the vehicle
+    lateral_thresh=np.inf # No lateral constraint on the vehicle's position relative to the pedestrian's front/back
+)
+
+# 5. Combine the two conditions: pedestrians that are both performing a longitudinal crossing
+# AND are located to the right side of a vehicle.
+# scenario_and will return only the pedestrians that satisfy both conditions at the same timestamps
+# and in relation to the same vehicle.
+pedestrian_walking_past_right_side_of_vehicle = scenario_and([
+    peds_longitudinal_crossing,
+    peds_laterally_right_of_vehicle
+])
+
+# Output the identified scenario.
+output_scenario(pedestrian_walking_past_right_side_of_vehicle, description, log_dir, output_dir)

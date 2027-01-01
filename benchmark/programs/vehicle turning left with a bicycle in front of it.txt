@@ -1,0 +1,35 @@
+# Define the scenario: 'vehicle turning left with a bicycle in front of it'
+
+# 1. Get all objects belonging to the 'VEHICLE' category.
+# These will be our primary track candidates.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Filter these vehicles to identify those that are specifically turning left.
+# The 'turning' function with 'direction='left'' precisely captures this part of the description.
+left_turning_vehicles = turning(vehicles, log_dir, direction='left')
+
+# 3. Get all objects belonging to the 'BICYCLE' category.
+# These will be the related candidates we look for in front of the vehicles.
+bicycles = get_objects_of_category(log_dir, category='BICYCLE')
+
+# 4. Identify which of the 'left_turning_vehicles' have 'a bicycle' in front of them.
+# We use 'has_objects_in_relative_direction' to find track candidates (vehicles) that meet this condition.
+# - 'direction='forward'' ensures we are looking for objects directly in front.
+# - 'min_number=1' and 'max_number=1' are used to precisely match "a bicycle" (singular).
+# - 'within_distance' is set to 15 meters: A bicycle needs to be reasonably close to be considered "in front of it"
+#   in an active driving scenario. This helps avoid distant objects being counted as false positives.
+# - 'lateral_thresh' is set to 3 meters: This limits the search to a narrow corridor in front of the vehicle,
+#   ensuring the bicycle is truly in its immediate path, rather than far to the side, reducing false positives.
+vehicles_turning_left_with_bicycle_in_front = has_objects_in_relative_direction(
+    track_candidates=left_turning_vehicles,
+    related_candidates=bicycles,
+    log_dir=log_dir,
+    direction='forward',
+    min_number=1,
+    max_number=1,
+    within_distance=15.0,  # Max 15 meters ahead
+    lateral_thresh=3.0     # Max 3 meters laterally from the vehicle's center
+)
+
+# Output the identified scenario instances.
+output_scenario(vehicles_turning_left_with_bicycle_in_front, description, log_dir, output_dir)

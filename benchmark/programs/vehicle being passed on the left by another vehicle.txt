@@ -1,0 +1,46 @@
+# Define the description for the scenario
+
+# Get all vehicle objects from the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Filter for moving vehicles. A vehicle "being passed" or "passing" typically implies movement.
+# We also ensure they are in a drivable area to focus on active traffic situations.
+moving_vehicles = scenario_and([
+    in_drivable_area(all_vehicles, log_dir),
+    scenario_not(stationary)(all_vehicles, log_dir)
+])
+
+# The 'track_candidates' are the vehicles that are potentially being passed.
+vehicles_being_passed = moving_vehicles
+
+# The 'related_candidates' are the vehicles that are potentially doing the passing.
+passing_vehicles = moving_vehicles
+
+# Use the 'being_crossed_by' function to identify when a vehicle (track_candidates)
+# is being crossed by another vehicle (related_candidates) on its left side.
+#
+# Arguments for being_crossed_by:
+# - track_candidates: The vehicles that are being passed.
+# - related_candidates: The vehicles that are doing the passing.
+# - direction='left': Specifies that the crossing event is evaluated relative to the left side
+#   of the 'track_candidates'. The midplane extends from the left side.
+# - in_direction='clockwise': For a vehicle to be "passed on the left", the passing vehicle
+#   moves from the track_candidates's left-rear, alongside its left, and then ahead. This action
+#   of crossing the left-extending midplane from left to right (relative to the track_candidates's
+#   forward view) is defined as a 'clockwise' crossing. This aligns with typical overtaking.
+# - forward_thresh=5: Defines the longitudinal extent (5 meters from front/back) within which the
+#   crossing must occur. This ensures the passing vehicle is in close proximity longitudinally.
+# - lateral_thresh=10: Defines the lateral extent (10 meters from the midplane) within which the
+#   passing vehicle is considered to be "crossing". This allows for passing in adjacent lanes.
+passed_on_left_vehicles = being_crossed_by(
+    track_candidates=vehicles_being_passed,
+    related_candidates=passing_vehicles,
+    log_dir=log_dir,
+    direction='left',
+    in_direction='clockwise',
+    forward_thresh=5,
+    lateral_thresh=10
+)
+
+# Output the identified scenario instances.
+output_scenario(passed_on_left_vehicles, description, log_dir, output_dir)

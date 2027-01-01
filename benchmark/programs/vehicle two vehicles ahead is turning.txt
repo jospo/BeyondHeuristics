@@ -1,0 +1,58 @@
+# Define the description of the scenario to be found.
+
+# 1. Get all objects belonging to the 'VEHICLE' category from the dataset.
+# These will serve as the pool of both track candidates and related candidates.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Identify all vehicles that are currently turning.
+# Using 'direction=None' for the 'turning' function captures both left and right turns.
+turning_vehicles = turning(all_vehicles, log_dir, direction=None)
+
+# 3. Find vehicles that have a 'turning_vehicle' immediately ahead of them.
+# This step identifies the 'first vehicle ahead' in the sequence:
+# [Subject Vehicle] -> [First Vehicle Ahead] -> [Turning Vehicle]
+#
+# - track_candidates: 'all_vehicles' - we are looking for vehicles that fit this description.
+# - related_candidates: 'turning_vehicles' - these are the objects that should be ahead.
+# - direction='forward': indicates we are looking in front of the 'track_candidates'.
+# - min_number=1, max_number=1: ensures we are identifying exactly one immediate vehicle ahead.
+# - within_distance=15: sets a maximum longitudinal distance (in meters) for an object to be considered 'immediately ahead'.
+#   This helps to filter out vehicles that are too far away to be considered part of a close sequence.
+# - lateral_thresh=5.0: sets a maximum lateral distance (in meters) to ensure the vehicles are roughly in the same lane or path,
+#   reducing false positives from vehicles in adjacent, far-off lanes.
+vehicles_with_one_ahead_turning = has_objects_in_relative_direction(
+    all_vehicles,
+    turning_vehicles,
+    log_dir,
+    direction='forward',
+    min_number=1,
+    max_number=1,
+    within_distance=15,
+    lateral_thresh=5.0
+)
+
+# 4. Find the 'subject vehicles' that have a 'vehicles_with_one_ahead_turning' immediately ahead of THEM.
+# This completes the sequence and identifies the 'subject vehicles' as described:
+# [Subject Vehicle] -> [First Vehicle Ahead (from step 3)] -> [Turning Vehicle (from step 2)]
+#
+# - track_candidates: 'all_vehicles' - again, we are filtering from all vehicles to find our ultimate subject.
+# - related_candidates: 'vehicles_with_one_ahead_turning' - these are the objects that should be immediately ahead of our subject vehicle.
+#   The keys of this dictionary represent the 'first vehicle ahead' from the previous step.
+# - The remaining parameters ('direction', 'min_number', 'max_number', 'within_distance', 'lateral_thresh')
+#   are set similarly to step 3 to maintain precision for "immediately ahead" and "in the same path".
+subject_vehicles_two_ahead_is_turning = has_objects_in_relative_direction(
+    all_vehicles,
+    vehicles_with_one_ahead_turning,
+    log_dir,
+    direction='forward',
+    min_number=1,
+    max_number=1,
+    within_distance=15,
+    lateral_thresh=5.0
+)
+
+# Output the identified scenario.
+# The 'subject_vehicles_two_ahead_is_turning' dictionary contains the UUIDs of vehicles
+# that meet the criteria 'vehicle two vehicles ahead is turning', along with the timestamps
+# when this condition is met.
+output_scenario(subject_vehicles_two_ahead_is_turning, description, log_dir, output_dir)

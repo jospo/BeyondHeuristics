@@ -1,0 +1,14 @@
+# Define the description for the scenario.
+
+# Get all objects that are categorized as 'BUS'.
+# This will return a scenario dictionary where keys are bus UUIDs and values are their observed timestamps.
+buses = get_objects_of_category(log_dir, category='BUS')
+
+# Identify which of these 'BUS' objects are performing a lane change.
+# The 'changing_lanes' function takes a scenario dictionary of track candidates and returns
+# a filtered dictionary containing only those that are changing lanes.
+bus_changing_lanes = changing_lanes(buses, log_dir)
+
+# Output the identified scenario.
+# This function saves the results in an evaluation-ready format.
+output_scenario(bus_changing_lanes, description, log_dir, output_dir)

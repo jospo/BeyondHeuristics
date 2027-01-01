@@ -1,0 +1,24 @@
+# Define the scenario description
+
+# Step 1: Get all motorcycles
+motorcycles = get_objects_of_category(log_dir, category='MOTORCYCLE')
+
+# Step 2: Identify motorcycles that are changing lanes to the left
+left_changing_motorcycles = changing_lanes(motorcycles, log_dir, direction='left')
+
+# Step 3: Get all other vehicles. The 'VEHICLE' superclass includes various vehicle types
+# but does not include 'MOTORCYCLE' as per the category definitions.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 4: Find instances where a left-changing motorcycle is near multiple (min_objects=2) other vehicles.
+# The default distance_thresh for near_objects is 10 meters, which is a reasonable definition for "near".
+# include_self is False by default, ensuring the motorcycle itself isn't counted towards "multiple vehicles".
+motorcycles_changing_lanes_near_multiple_vehicles = near_objects(
+    track_candidates=left_changing_motorcycles,
+    related_candidates=all_vehicles,
+    log_dir=log_dir,
+    min_objects=2
+)
+
+# Step 5: Output the identified scenario
+output_scenario(motorcycles_changing_lanes_near_multiple_vehicles, description, log_dir, output_dir)

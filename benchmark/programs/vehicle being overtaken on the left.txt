@@ -1,0 +1,42 @@
+# description: vehicle being overtaken on the left
+# 1. Retrieve all vehicle objects from the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Filter for moving vehicles. Overtaking is a dynamic event, so stationary vehicles
+#    cannot be involved in an overtaking maneuver.
+moving_vehicles = scenario_not(stationary)(all_vehicles, log_dir)
+
+# 3. Identify vehicles that are being crossed by other vehicles on their left side.
+#    The `being_crossed_by` function is designed to detect when a `related_candidate`
+#    crosses the half-midplane of a `track_candidate`.
+#
+#    - `track_candidates`: These are the vehicles that are *potentially being overtaken*.
+#      We use `moving_vehicles` as the set of candidates for this role.
+#    - `related_candidates`: These are the vehicles that are *potentially doing the overtaking*.
+#      We also use `moving_vehicles` here, assuming any moving vehicle can overtake another.
+#    - `direction='left'`: This specifies that the crossing event must occur on the left side
+#      of the `track_candidate` (the vehicle being overtaken).
+#    - `in_direction='clockwise'`: As indicated by the provided examples for an "overtaking_on_left"
+#      scenario, a clockwise crossing of the left midplane implies the related candidate is
+#      moving from behind and to the left of the track candidate, to in front and to the left.
+#    - `forward_thresh=5`: This parameter defines how far the midplane extends from the edge
+#      of the tracked object. A value of 5 meters ensures that the crossing event is considered
+#      within a reasonable proximity to the tracked vehicle's length, capturing the actual
+#      passing maneuver.
+#    - `lateral_thresh=5`: This defines the maximum lateral distance the `related_candidate`
+#      can be from the `track_candidate`'s sides to be considered part of the crossing.
+#      A value of 5 meters is suitable for vehicles in adjacent lanes.
+being_overtaken_on_left = being_crossed_by(
+    track_candidates=moving_vehicles,
+    related_candidates=moving_vehicles,
+    log_dir=log_dir,
+    direction='left',
+    in_direction='clockwise',
+    forward_thresh=5,
+    lateral_thresh=5
+)
+
+# 4. Output the scenario, which will contain the UUIDs of the vehicles that were
+#    identified as being overtaken on their left side, along with the timestamps
+#    when this condition was met.
+output_scenario(being_overtaken_on_left, description, log_dir, output_dir)

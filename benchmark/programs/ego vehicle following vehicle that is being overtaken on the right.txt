@@ -1,0 +1,86 @@
+# The description for the scenario we want to find: 'ego vehicle following vehicle that is being overtaken on the right'
+
+# 1. Get the ego vehicle. This will be our primary "referred object" for the final output.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Get all general vehicles in the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 3. Identify moving vehicles. These are potential candidates for being followed or being overtakers.
+# A stationary vehicle cannot be actively following or overtaking.
+moving_vehicles = scenario_not(stationary)(all_vehicles, log_dir)
+
+# 4. Find instances where the ego vehicle is following another vehicle.
+# The 'following' function returns a dictionary where the ego_vehicle UUID is the key,
+# and its value is another dictionary mapping followed_vehicle UUIDs to lists of timestamps.
+# Example: {ego_uuid: {followed_uuid_1: [ts1, ts2], followed_uuid_2: [ts3]}}
+ego_following_relationships = following(ego_vehicle, moving_vehicles, log_dir)
+
+# 5. Extract the vehicles that are being followed by the ego.
+# We need these 'followed_vehicles' to act as track_candidates in the next step (being overtaken).
+followed_vehicles_as_tracks = {}
+ego_uuid = None
+if ego_following_relationships:
+    # Assuming there is only one ego vehicle UUID as the top-level key.
+    ego_uuid = list(ego_following_relationships.keys())[0]
+    for followed_uuid, timestamps in ego_following_relationships[ego_uuid].items():
+        followed_vehicles_as_tracks[followed_uuid] = timestamps
+
+# 6. Identify if any of these 'followed_vehicles' are being overtaken on the right by another vehicle.
+#    - `track_candidates`: The `followed_vehicles_as_tracks` are the objects that might be getting overtaken.
+#    - `related_candidates`: `moving_vehicles` are the potential overtakers.
+#    - `direction='right'`: The overtaking happens on the right side of the tracked vehicle.
+#    - `in_direction='clockwise'`: For a vehicle moving forward, another vehicle passing on its right, from behind to in front,
+#                                  would typically cross the midplane in a clockwise direction relative to the tracked vehicle's orientation.
+#    - `forward_thresh=5`: Defines the extent of the crossing plane along the tracked vehicle's length.
+#                          5 meters is a reasonable length to consider a vehicle "alongside" for an overtake.
+#    - `lateral_thresh=10`: Defines the lateral distance an overtaker can be from the tracked vehicle's side while still
+#                           being considered part of the crossing event. 10 meters accounts for lane width and slight lateral movements.
+# The output will be a dictionary of the form: {followed_vehicle_uuid: {overtaker_uuid: [timestamps]}}
+followed_being_overtaken = being_crossed_by(
+    followed_vehicles_as_tracks,
+    moving_vehicles,
+    log_dir,
+    direction='right',
+    in_direction='clockwise',
+    forward_thresh=5,
+    lateral_thresh=10
+)
+
+# 7. Combine the conditions to find the final scenario:
+#    The ego vehicle is following a vehicle AND that vehicle is simultaneously being overtaken on the right.
+# The final output should have the ego vehicle as the primary track candidate, with relationships to the
+# specific 'followed_vehicle' that is being overtaken.
+final_scenario = {}
+if ego_uuid:
+    final_scenario[ego_uuid] = {} # Initialize the entry for the ego vehicle
+
+    if ego_uuid in ego_following_relationships:
+        # Iterate through each vehicle the ego is following
+        for followed_uuid, ego_follows_timestamps in ego_following_relationships[ego_uuid].items():
+            # Check if this specific 'followed_uuid' is also present in the 'followed_being_overtaken' results
+            if followed_uuid in followed_being_overtaken:
+                # Get the relationships for this 'followed_uuid' (i.e., which vehicles are overtaking it)
+                overtaking_relationships_for_followed = followed_being_overtaken[followed_uuid]
+
+                for overtaker_uuid, overtaken_timestamps in overtaking_relationships_for_followed.items():
+                    # Ensure the 'overtaker' is a distinct entity from the 'followed_vehicle' and the 'ego_vehicle'
+                    # Although 'being_crossed_by' should implicitly handle a vehicle not crossing itself,
+                    # this explicit check adds robustness and avoids logical inconsistencies for 'overtaking'.
+                    if overtaker_uuid != followed_uuid and overtaker_uuid != ego_uuid:
+                        # Find the timestamps where BOTH conditions are met:
+                        # 1. Ego is following 'followed_uuid'.
+                        # 2. 'followed_uuid' is being overtaken by 'overtaker_uuid'.
+                        common_timestamps = sorted(list(set(ego_follows_timestamps) & set(overtaken_timestamps)))
+
+                        if common_timestamps:
+                            # If common timestamps exist, this specific 'followed_uuid' meets the criteria.
+                            # Add or extend the timestamps for this 'followed_uuid' under the ego_vehicle's entry.
+                            if followed_uuid not in final_scenario[ego_uuid]:
+                                final_scenario[ego_uuid][followed_uuid] = []
+                            final_scenario[ego_uuid][followed_uuid].extend(common_timestamps)
+                            # Ensure unique and sorted timestamps (extend might add duplicates if not careful)
+                            final_scenario[ego_uuid][followed_uuid] = sorted(list(set(final_scenario[ego_uuid][followed_uuid])))
+
+# Output the identified scenario.
+output_scenario(final_scenario, description, log_dir, output_dir)

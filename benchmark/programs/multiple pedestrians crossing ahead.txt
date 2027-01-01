@@ -1,0 +1,99 @@
+
+# 1. Get all pedestrians from the dataset.
+all_peds = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 2. Get the ego vehicle, which is our reference point for "ahead".
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# Check if either ego vehicle or any pedestrians exist. If not, the scenario cannot occur.
+if not ego_vehicle or not all_peds:
+    # Output an empty scenario dictionary as no instances can be found.
+    output_scenario({}, description, log_dir, output_dir)
+else:
+    # 3. Identify pedestrians that are physically located "ahead" (forward) of the ego vehicle.
+    # We use reverse_relationship to get a dictionary where pedestrians are the top-level keys,
+    # and they are filtered to be those in front of any ego vehicle.
+    # 'within_distance=50' sets a maximum range for "ahead" to be considered relevant.
+    peds_ahead_of_ego = reverse_relationship(get_objects_in_relative_direction)(
+        ego_vehicle,
+        all_peds,
+        log_dir,
+        direction='forward',
+        within_distance=50
+    )
+
+    # If no pedestrians are found ahead of the ego vehicle, the scenario cannot occur.
+    if not peds_ahead_of_ego:
+        output_scenario({}, description, log_dir, output_dir)
+    else:
+        # 4. From the pedestrians identified as "ahead", further filter to those that are actively "crossing" the ego's path.
+        # The 'being_crossed_by' function identifies when a 'track_candidate' is being crossed by 'related_candidates'.
+        # Here, the ego vehicle is the 'track_candidate' whose path is being crossed, and 'peds_ahead_of_ego' are the 'related_candidates'.
+        # 'reverse_relationship' is used to make the pedestrians (the 'related_candidates') the primary objects in the output.
+        # 'direction="forward"' specifies that the crossing occurs across the ego's forward midplane.
+        # 'forward_thresh=10' defines the distance ahead of the ego's front bumper where a crossing is considered (up to 10 meters).
+        # 'lateral_thresh=5' defines the lateral extent from the ego's centerline where a crossing is considered (5 meters to either side).
+        # This ensures the pedestrian is crossing the ego's direct path, not just walking far to the side.
+        crossing_peds = reverse_relationship(being_crossed_by)(
+            ego_vehicle,
+            peds_ahead_of_ego,
+            log_dir,
+            direction='forward',
+            forward_thresh=10,
+            lateral_thresh=5
+        )
+
+        # If no pedestrians are found actively crossing the ego's path, the scenario cannot occur.
+        if not crossing_peds:
+            output_scenario({}, description, log_dir, output_dir)
+        else:
+            # 5. Identify moments when the *ego vehicle* observes "multiple" (at least two) of these
+            # 'crossing_peds' simultaneously in its forward direction.
+            # This step filters for the "multiple pedestrians" aspect of the description.
+            # The result 'ego_seeing_multiple_crossing_peds' will have ego vehicle UUIDs as keys,
+            # indicating when the ego observed this condition.
+            ego_seeing_multiple_crossing_peds = has_objects_in_relative_direction(
+                ego_vehicle,
+                crossing_peds,
+                log_dir,
+                direction='forward',
+                min_number=2,  # Specifies that at least two pedestrians must be crossing
+                within_distance=50 # Re-apply distance constraint for consistency
+            )
+
+            # If the ego vehicle never observes multiple crossing pedestrians, the scenario cannot occur.
+            if not ego_seeing_multiple_crossing_peds:
+                output_scenario({}, description, log_dir, output_dir)
+            else:
+                # 6. Extract the *specific pedestrian UUIDs and their timestamps* that are part of these
+                # "multiple pedestrians crossing ahead" events.
+                # We use 'get_objects_in_relative_direction' with the filtered ego events
+                # as 'track_candidates' to retrieve the 'related_candidates' (the pedestrians).
+                # The output dictionary will still be ego-centric at this stage.
+                peds_associated_with_multiple_crossing_events_ego_centric = get_objects_in_relative_direction(
+                    ego_seeing_multiple_crossing_peds,
+                    crossing_peds, # Use the already filtered crossing pedestrians
+                    log_dir,
+                    direction='forward',
+                    min_number=2, # Ensure we only get pedestrians from events with multiple
+                    within_distance=50
+                )
+
+                # 7. Transform the ego-centric scenario dictionary into a pedestrian-centric one.
+                # The final output needs to have pedestrian UUIDs as the top-level keys.
+                final_multiple_crossing_peds = {}
+                for ego_uuid, related_data in peds_associated_with_multiple_crossing_events_ego_centric.items():
+                    # 'related_data['related_candidate_uuids']' contains a dictionary of pedestrian UUIDs
+                    # and the list of timestamps when they were crossing in front of this specific ego_uuid.
+                    for ped_uuid, timestamps in related_data['related_candidate_uuids'].items():
+                        if ped_uuid not in final_multiple_crossing_peds:
+                            final_multiple_crossing_peds[ped_uuid] = []
+                        # Add all relevant timestamps for this pedestrian.
+                        final_multiple_crossing_peds[ped_uuid].extend(timestamps)
+                
+                # Ensure all timestamps for each pedestrian are unique and sorted.
+                for ped_uuid in final_multiple_crossing_peds:
+                    final_multiple_crossing_peds[ped_uuid] = sorted(list(set(final_multiple_crossing_peds[ped_uuid])))
+
+                # Output the final scenario dictionary containing the identified pedestrians.
+                output_scenario(final_multiple_crossing_peds, description, log_dir, output_dir)

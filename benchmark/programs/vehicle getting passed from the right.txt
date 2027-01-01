@@ -1,0 +1,30 @@
+
+# Get all tracked vehicles in the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Filter for vehicles that are actively moving, as a vehicle cannot be "passed" if it is stationary.
+# The `stationary` function identifies objects that have moved very little.
+# `scenario_not` inverts this, returning vehicles that are not stationary.
+moving_vehicles = scenario_not(stationary)(all_vehicles, log_dir)
+
+# Identify vehicles that are being crossed by other vehicles from their right side.
+# `being_crossed_by` defines a crossing as a `related_candidate`'s centroid crossing the half-midplane of a `track_candidate`.
+# Here, `track_candidates` are the vehicles being passed, and `related_candidates` are the vehicles doing the passing.
+# We use `moving_vehicles` for both to ensure both participants are in motion.
+vehicles_passed_from_right = being_crossed_by(
+    track_candidates=moving_vehicles,
+    related_candidates=moving_vehicles,  # The passing vehicles are also part of the `moving_vehicles` set.
+    log_dir=log_dir,
+    direction='right',  # The passing occurs from the right side of the `track_candidate`.
+    forward_thresh=5,   # This defines the longitudinal extent (5 meters forward and backward from the vehicle's edges)
+                        # within which the passing vehicle's centroid must cross the midplane.
+                        # This ensures the passing event is happening alongside or near the vehicle being passed.
+    lateral_thresh=10   # This defines the lateral distance from the right midplane within which the
+                        # related candidate is considered to be crossing. A value of 10m allows for
+                        # passing in an adjacent lane or with reasonable lateral separation.
+                        # The `in_direction` parameter is left as default ('either') to broadly capture
+                        # the crossing event without being overly restrictive on the exact rotation of the centroid's path.
+)
+
+# Output the identified scenario instances.
+output_scenario(vehicles_passed_from_right, description, log_dir, output_dir)

@@ -1,0 +1,34 @@
+# Get all general vehicle objects
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Identify vehicles that are making a left turn
+left_turning_vehicles = turning(vehicles, log_dir, direction='left')
+
+# Get the ego vehicle, which is the reference for "through ego vehicle's path"
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# Identify instances where a left-turning vehicle is crossing the ego vehicle's path.
+# We use `reverse_relationship` to ensure the output consists of the `left_turning_vehicles`
+# that are performing the action of crossing the ego's path.
+# The inner `being_crossed_by` call effectively checks if the `ego_vehicle` (as track_candidates)
+# is being crossed by the `left_turning_vehicles` (as related_candidates).
+# 'direction="forward"' means we are considering the ego vehicle's forward midplane.
+# 'forward_thresh=15': The turning vehicle must cross within 15 meters in front of the ego vehicle.
+# 'lateral_thresh=5': The crossing is considered within a 5-meter lateral band around the ego vehicle's centerline.
+# This helps define the "path" precisely and avoids distant or irrelevant crossings.
+vehicles_turning_through_ego_path = reverse_relationship(being_crossed_by)(
+    left_turning_vehicles, # These are the objects we want to return if they meet the criteria
+    ego_vehicle,           # This is the object whose path is being crossed
+    log_dir,
+    direction='forward',   # The ego vehicle's forward midplane is being crossed
+    in_direction='either', # The turning vehicle can cross in either lateral direction relative to the ego's midplane
+    forward_thresh=15,     # The crossing event is considered within 15 meters in front of the ego vehicle
+    lateral_thresh=5       # The crossing is considered within 5 meters laterally from the ego vehicle's center
+)
+
+# The description also includes the condition "while it is raining".
+# The provided functions do not include any capabilities to filter scenarios based on environmental conditions
+# such as rain. Therefore, this specific part of the description cannot be implemented with the given tools.
+
+# Output the identified scenario instances
+output_scenario(vehicles_turning_through_ego_path, description, log_dir, output_dir)

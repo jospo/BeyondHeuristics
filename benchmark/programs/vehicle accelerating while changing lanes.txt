@@ -1,0 +1,22 @@
+# Define the description for the scenario
+
+# Get all objects that are classified as 'VEHICLE'
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Identify vehicles that are changing lanes
+# The 'changing_lanes' function will return vehicles that are performing a lane change,
+# regardless of the direction (left or right) if 'direction' is None.
+vehicles_changing_lanes = changing_lanes(all_vehicles, log_dir)
+
+# Identify vehicles that are accelerating
+# The 'accelerating' function will return vehicles with a forward acceleration above the default threshold (0.65 m/s^2).
+vehicles_accelerating = accelerating(all_vehicles, log_dir)
+
+# Combine the two conditions: a vehicle must be both accelerating AND changing lanes.
+# The 'scenario_and' function takes a list of scenario dictionaries and returns
+# the intersection of tracks and their common timestamps.
+accelerating_and_changing_lanes = scenario_and([vehicles_changing_lanes, vehicles_accelerating])
+
+# Output the identified scenario instances
+# This function writes the results to a file in the specified output directory.
+output_scenario(accelerating_and_changing_lanes, description, log_dir, output_dir)

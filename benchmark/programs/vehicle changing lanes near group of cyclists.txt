@@ -1,0 +1,36 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects belonging to the 'VEHICLE' category
+# These will be our primary track candidates.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Filter these vehicles to find only those that are actively changing lanes.
+# The 'changing_lanes' function identifies such events.
+lane_changing_vehicles = changing_lanes(all_vehicles, log_dir)
+
+# Step 3: Get all objects belonging to the 'BICYCLIST' category.
+# These are the related candidates that form the "group of cyclists".
+bicyclists = get_objects_of_category(log_dir, category='BICYCLIST')
+
+# Step 4: Identify lane-changing vehicles that are "near a group of cyclists".
+# "Near" is defined by a distance threshold (e.g., 20 meters).
+# A "group" is defined by a minimum number of objects (e.g., 2 or more bicyclists).
+# We use 'near_objects' to find tracks (lane_changing_vehicles) that are close to
+# a specified number of related candidates (bicyclists).
+# Setting min_objects=2 ensures we only consider situations with at least two cyclists.
+# A distance_thresh of 20 meters seems reasonable for "near" in this context.
+vehicles_near_group_of_cyclists = near_objects(
+    track_candidates=lane_changing_vehicles,
+    related_candidates=bicyclists,
+    log_dir=log_dir,
+    distance_thresh=20,  # Maximum distance for a cyclist to be considered "near"
+    min_objects=2        # Minimum number of cyclists to constitute a "group"
+)
+
+# The result 'vehicles_near_group_of_cyclists' already represents the intersection
+# of lane-changing vehicles and those near a group of cyclists, as 'near_objects'
+# filters the 'track_candidates' directly.
+# Therefore, no additional 'scenario_and' is explicitly needed if the filtering is sequential.
+
+# Step 5: Output the identified scenario instances.
+output_scenario(vehicles_near_group_of_cyclists, description, log_dir, output_dir)

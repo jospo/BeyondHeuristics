@@ -1,0 +1,77 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects of category VEHICLE
+# This retrieves all general vehicles, which will be filtered later to exclude school buses
+# and identify only moving vehicles.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Get all objects of category SCHOOL_BUS
+# These are the objects that are potentially being passed.
+school_buses = get_objects_of_category(log_dir, category='SCHOOL_BUS')
+
+# Step 3: Identify school buses that are stationary
+# A school bus "at stop" implies it is not moving.
+stationary_school_buses = stationary(school_buses, log_dir)
+
+# Step 4: Identify school buses that are at a stop sign
+# The scenario specifically mentions "at stop", which for a school bus,
+# usually implies it's stopped at a stop sign (e.g., for pickups/dropoffs).
+school_buses_at_stop_sign = at_stop_sign(school_buses, log_dir)
+
+# Step 5: Combine conditions to find school buses that are both stationary AND at a stop sign.
+# This ensures we pinpoint school buses that are stopped under specific conditions
+# where passing them would be relevant to the description.
+stopped_school_buses_at_stop = scenario_and([stationary_school_buses, school_buses_at_stop_sign])
+
+# Step 6: Identify other vehicles that are moving and are not school buses.
+# First, filter out school buses from the general 'VEHICLE' category.
+non_school_buses = scenario_not(is_category)(vehicles, log_dir, category='SCHOOL_BUS')
+
+# Second, from the non-school buses, select only those that are currently moving.
+# A "passing" vehicle must be in motion.
+moving_vehicles = scenario_not(stationary)(non_school_buses, log_dir)
+
+# Step 7: Find moving vehicles that are passing the stopped school buses.
+# "Passing" implies a vehicle moves past the side of the stopped school bus.
+# We use 'being_crossed_by' with 'reverse_relationship' to find the 'moving_vehicles'
+# that are doing the crossing of the 'stopped_school_buses_at_stop'.
+# The 'direction' and 'in_direction' parameters specify the midplane of the *related candidate*
+# (which is 'stopped_school_buses_at_stop' in the underlying 'being_crossed_by' call after reversal)
+# and the direction of crossing.
+# 'forward_thresh' (10m) allows detection of passing slightly ahead of the bus's front.
+# 'lateral_thresh' (5m) allows detection within 5m to the side of the bus.
+
+# Case A: Vehicle passing the school bus on its left side.
+# From the school bus's perspective (related_candidate), its left midplane is crossed by the moving vehicle.
+# 'in_direction="clockwise"' means the vehicle crosses from the bus's right side (relative to bus's forward axis)
+# towards its left side, which defines passing on the bus's left.
+passing_on_left_side = reverse_relationship(being_crossed_by)(
+    moving_vehicles,
+    stopped_school_buses_at_stop,
+    log_dir,
+    direction='left',
+    in_direction='clockwise',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# Case B: Vehicle passing the school bus on its right side.
+# From the school bus's perspective (related_candidate), its right midplane is crossed by the moving vehicle.
+# 'in_direction="counterclockwise"' means the vehicle crosses from the bus's left side (relative to bus's forward axis)
+# towards its right side, which defines passing on the bus's right.
+passing_on_right_side = reverse_relationship(being_crossed_by)(
+    moving_vehicles,
+    stopped_school_buses_at_stop,
+    log_dir,
+    direction='right',
+    in_direction='counterclockwise',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# Step 8: Combine the results from both passing directions.
+# A vehicle can pass a school bus on either its left or right side.
+vehicle_passing_school_bus_at_stop = scenario_or([passing_on_left_side, passing_on_right_side])
+
+# Output the identified scenario in the required format.
+output_scenario(vehicle_passing_school_bus_at_stop, description, log_dir, output_dir)

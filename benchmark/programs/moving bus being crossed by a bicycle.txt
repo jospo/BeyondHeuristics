@@ -1,0 +1,22 @@
+# Define the description of the scenario
+
+# Step 1: Get all objects classified as a 'BUS'
+buses = get_objects_of_category(log_dir, category='BUS')
+
+# Step 2: Filter the buses to find only those that are moving.
+# The `has_velocity` function with its default `min_velocity=0.5` m/s is suitable for identifying moving objects,
+# as it filters out stationary objects (which may have velocity up to 0.5 m/s due to annotation jitter).
+moving_buses = has_velocity(buses, log_dir)
+
+# Step 3: Get all objects classified as a 'BICYCLE'
+bicycles = get_objects_of_category(log_dir, category='BICYCLE')
+
+# Step 4: Identify instances where a 'moving_bus' is being crossed by a 'bicycle'.
+# The `being_crossed_by` function takes the `track_candidates` (the objects being crossed, i.e., moving buses)
+# and `related_candidates` (the objects doing the crossing, i.e., bicycles).
+# Default parameters for direction, in_direction, forward_thresh, and lateral_thresh are generally suitable
+# for a broad definition of "being crossed by".
+buses_crossed_by_bicycles = being_crossed_by(moving_buses, bicycles, log_dir)
+
+# Output the identified scenario instances
+output_scenario(buses_crossed_by_bicycles, description, log_dir, output_dir)

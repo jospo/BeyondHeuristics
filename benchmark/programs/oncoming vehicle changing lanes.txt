@@ -1,0 +1,23 @@
+# description: oncoming vehicle changing lanes
+
+# 1. Get all vehicles in the dataset.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Identify vehicles that are actively changing lanes.
+# The 'changing_lanes' function will return a dictionary of vehicles and timestamps
+# where they are performing a lane change.
+lane_changing_vehicles = changing_lanes(vehicles, log_dir)
+
+# 3. Identify vehicles that are "oncoming".
+# An "oncoming" vehicle is one that is heading in the opposite direction relative to other vehicles.
+# We use 'vehicles' as both track_candidates and related_candidates to find any vehicle
+# that is traveling in the opposite direction to at least one other vehicle in the scenario.
+oncoming_vehicles = heading_in_relative_direction_to(vehicles, vehicles, log_dir, direction='opposite')
+
+# 4. Combine the conditions: a vehicle must be both changing lanes AND be an oncoming vehicle.
+# We use scenario_and to find the intersection of vehicles (and their respective timestamps)
+# that satisfy both criteria.
+oncoming_lane_changing_vehicles = scenario_and([lane_changing_vehicles, oncoming_vehicles])
+
+# 5. Output the identified scenario.
+output_scenario(oncoming_lane_changing_vehicles, description, log_dir, output_dir)

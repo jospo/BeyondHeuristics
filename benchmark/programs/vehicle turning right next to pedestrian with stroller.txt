@@ -1,0 +1,48 @@
+# Define the description for the scenario
+
+# Step 1: Get all vehicles
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Identify vehicles that are turning right
+turning_right_vehicles = turning(vehicles, log_dir, direction='right')
+
+# Step 3: Get all pedestrians
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# Step 4: Get all strollers
+strollers = get_objects_of_category(log_dir, category='STROLLER')
+
+# Step 5: Identify pedestrians that are "with" a stroller.
+# This is defined as a pedestrian being in close proximity to a stroller.
+# A distance_thresh of 2 meters is chosen as a reasonable maximum for a pedestrian
+# to be considered "with" or pushing a stroller.
+peds_with_strollers = near_objects(pedestrians, strollers, log_dir, distance_thresh=2, min_objects=1)
+
+# Step 6: Find turning right vehicles that have a pedestrian with a stroller "next to" them.
+# "Next to" implies a lateral and relatively close longitudinal proximity.
+# Since the vehicle is turning right, the pedestrian with a stroller is most likely
+# to be on its right side.
+# - direction='right': The pedestrian with a stroller must be to the right of the vehicle.
+# - min_number=1: At least one pedestrian with a stroller must be present.
+# - within_distance=10: The pedestrian with a stroller must be within 10 meters
+#   (longitudinally, from the vehicle's center) to be considered "next to" a turning vehicle.
+#   This allows for the pedestrian to be slightly ahead or behind the vehicle.
+# - lateral_thresh=3: The pedestrian with a stroller must be within 3 meters
+#   laterally from the vehicle's side to ensure it's truly "next to" and not in an adjacent lane or far off.
+vehicles_turning_right_next_to_peds_with_strollers = has_objects_in_relative_direction(
+    turning_right_vehicles,
+    peds_with_strollers,
+    log_dir,
+    direction='right',
+    min_number=1,
+    within_distance=10,
+    lateral_thresh=3
+)
+
+# Step 7: Output the identified scenario
+output_scenario(
+    vehicles_turning_right_next_to_peds_with_strollers,
+    description,
+    log_dir,
+    output_dir
+)

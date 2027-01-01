@@ -1,0 +1,38 @@
+# Define the description of the scenario
+
+# Step 1: Get all objects of the 'VEHICLE' category
+# These will be the potential lane-changing vehicles and the vehicles to their left.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Identify vehicles that are performing a left lane change.
+# Use the 'changing_lanes' function with direction='left'.
+left_lane_changes = changing_lanes(all_vehicles, log_dir, direction='left')
+
+# Step 3: From the vehicles performing a left lane change, find those that have
+# another vehicle to their left.
+# The 'track_candidates' are the vehicles making a left lane change.
+# The 'related_candidates' are all other vehicles.
+# We set min_number=1 to ensure at least one vehicle is present to the left.
+# We set max_number=1 to strictly adhere to "a vehicle" (singular) to the left.
+# 'within_distance' specifies the maximum longitudinal distance for the vehicle to be considered 'to the left'.
+# 'lateral_thresh' specifies the maximum lateral distance for the vehicle to be considered 'to the left'.
+# A smaller lateral_thresh (e.g., 5-10m) is appropriate to find vehicles in adjacent lanes.
+vehicles_with_left_vehicle = has_objects_in_relative_direction(
+    track_candidates=left_lane_changes,
+    related_candidates=all_vehicles,  # Check against all vehicles for the one to the left
+    log_dir=log_dir,
+    direction='left',
+    min_number=1,
+    max_number=1,  # "a vehicle" implies singular, adjust to np.inf if "one or more" is intended.
+    within_distance=20,  # A reasonable longitudinal distance to consider a vehicle "to the left"
+    lateral_thresh=10    # A reasonable lateral distance to consider a vehicle in an adjacent lane
+)
+
+# Step 4: The result of 'vehicles_with_left_vehicle' already represents the intersection
+# of both conditions because 'left_lane_changes' were passed as track_candidates.
+# If we wanted to strictly combine two independent filtered sets, we would use scenario_and.
+# However, `has_objects_in_relative_direction` already filters the `track_candidates`
+# based on the relationship. So, `vehicles_with_left_vehicle` directly gives the desired result.
+
+# Output the scenario
+output_scenario(vehicles_with_left_vehicle, description, log_dir, output_dir)

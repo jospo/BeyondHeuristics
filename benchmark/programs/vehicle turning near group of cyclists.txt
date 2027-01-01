@@ -1,0 +1,33 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects belonging to the 'VEHICLE' category.
+# This includes cars, trucks, buses, etc., which aligns with "vehicle".
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Identify which of these vehicles are currently turning.
+# By setting direction=None, we capture vehicles turning both left and right,
+# as the description simply states "turning" without specifying a direction.
+turning_vehicles = turning(vehicles, log_dir, direction=None)
+
+# Step 3: Get all objects belonging to the 'BICYCLIST' category.
+# These are the "cyclists" mentioned in the description.
+bicyclists = get_objects_of_category(log_dir, category='BICYCLIST')
+
+# Step 4: Find turning vehicles that are "near a group of cyclists".
+# - `track_candidates`: The `turning_vehicles` we identified.
+# - `candidate_uuids`: The `bicyclists` we want to check proximity against.
+# - `distance_thresh`: A reasonable distance for "near". 20 meters is chosen
+#   to indicate a close proximity without necessarily being in an immediate
+#   collision zone, allowing for observation of the turning maneuver.
+# - `min_objects`: "Group" implies more than one. Setting it to 2 ensures
+#   at least two cyclists are near for the condition to be met.
+vehicles_turning_near_cyclists_group = near_objects(
+    turning_vehicles,
+    bicyclists,
+    log_dir,
+    distance_thresh=20,
+    min_objects=2
+)
+
+# Step 5: Output the identified scenario.
+output_scenario(vehicles_turning_near_cyclists_group, description, log_dir, output_dir)

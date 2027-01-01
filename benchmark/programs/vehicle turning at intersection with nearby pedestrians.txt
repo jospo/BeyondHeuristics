@@ -1,0 +1,32 @@
+# Define the description for the scenario
+
+# Step 1: Get all vehicle objects from the dataset
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Get all pedestrian objects from the dataset
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# Step 3: Identify vehicles that are turning left
+turning_left_vehicles = turning(vehicles, log_dir, direction='left')
+
+# Step 4: Identify vehicles that are turning right
+turning_right_vehicles = turning(vehicles, log_dir, direction='right')
+
+# Step 5: Combine vehicles turning either left or right using scenario_or
+all_turning_vehicles = scenario_or([turning_left_vehicles, turning_right_vehicles])
+
+# Step 6: Filter these turning vehicles to only include those that are on an intersection
+turning_vehicles_at_intersection = on_intersection(all_turning_vehicles, log_dir)
+
+# Step 7: Further filter the turning vehicles at an intersection to find those that are near pedestrians.
+# We define "nearby" as within 10 meters, and require at least one pedestrian to be present.
+vehicles_turning_at_intersection_near_peds = near_objects(
+    turning_vehicles_at_intersection,
+    pedestrians,
+    log_dir,
+    distance_thresh=10,  # A reasonable distance for "nearby"
+    min_objects=1       # At least one pedestrian must be near
+)
+
+# Step 8: Output the identified scenario
+output_scenario(vehicles_turning_at_intersection_near_peds, description, log_dir, output_dir)

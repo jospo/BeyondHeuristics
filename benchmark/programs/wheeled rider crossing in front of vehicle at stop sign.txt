@@ -1,0 +1,29 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects of the 'WHEELED_RIDER' category
+wheeled_riders = get_objects_of_category(log_dir, category='WHEELED_RIDER')
+
+# Step 2: Get all objects of the 'VEHICLE' category
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 3: Filter the vehicles to find those that are currently at a stop sign.
+# The 'at_stop_sign' function identifies vehicles in a lane corresponding to a stop sign
+# and within a certain distance (default forward_thresh=10m is reasonable).
+vehicles_at_stop_sign = at_stop_sign(vehicles, log_dir)
+
+# Step 4: Identify wheeled riders that are crossing in front of these specific vehicles.
+# The 'being_crossed_by' function takes track_candidates (the vehicles here) and related_candidates (the wheeled riders).
+# It returns the track_candidates (vehicles) that are being crossed.
+# To get the *wheeled riders* that are doing the crossing, we use 'reverse_relationship'.
+# We specify 'direction="forward"' to indicate the crossing happens in front of the vehicle.
+# The default 'forward_thresh' and 'lateral_thresh' for 'being_crossed_by' are 10m and 5m respectively,
+# which are suitable for defining "crossing in front of".
+wheeled_riders_crossing_in_front_of_vehicles_at_stop_sign = reverse_relationship(being_crossed_by)(
+    vehicles_at_stop_sign,  # These are the objects being crossed (vehicles at stop sign)
+    wheeled_riders,         # These are the objects doing the crossing (wheeled riders)
+    log_dir,
+    direction='forward'     # The crossing happens in the forward direction of the vehicle
+)
+
+# Step 5: Output the identified scenario
+output_scenario(wheeled_riders_crossing_in_front_of_vehicles_at_stop_sign, description, log_dir, output_dir)

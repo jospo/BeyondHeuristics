@@ -1,0 +1,56 @@
+# The log_dir and output_dir variables are assumed to be given.
+
+# Define the scenario description as requested.
+
+# Step 1: Get the ego vehicle.
+# The EGO_VEHICLE category specifically refers to the data-collecting vehicle.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# Step 2: Get all other vehicles in the dataset.
+# First, retrieve all objects categorized as 'VEHICLE'. This superclass includes various types of vehicles
+# and might contain the ego vehicle itself.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+# To accurately count 'other' vehicles for dense traffic, we exclude the ego vehicle from this set.
+other_vehicles = scenario_not(is_category)(all_vehicles, log_dir, category='EGO_VEHICLE')
+
+# Step 3: Identify which of these 'other_vehicles' are currently performing a lane change.
+# The 'changing_lanes' function filters vehicles that are actively changing lanes.
+lane_changing_vehicles = changing_lanes(other_vehicles, log_dir)
+
+# Step 4: Define the condition for the ego vehicle being in "dense traffic".
+# We consider the ego vehicle to be in dense traffic if it is near a minimum number of other vehicles.
+# Here, "near" is defined as within 60 meters, and "dense" requires at least 7 other vehicles.
+# This call returns a scenario dictionary where keys are the ego vehicle's UUID and values are timestamps
+# when this condition is met.
+ego_in_dense_traffic = near_objects(
+    track_candidates=ego_vehicle,
+    related_candidates=other_vehicles,
+    log_dir=log_dir,
+    distance_thresh=60,  # Maximum distance for another vehicle to be considered "near" the ego vehicle.
+    min_objects=7        # Minimum number of other vehicles required to define "dense traffic".
+)
+
+# Step 5: Define the condition for the ego vehicle being near a lane-changing vehicle.
+# This step identifies timestamps when the ego vehicle is in proximity to at least one vehicle
+# that is actively changing lanes.
+# The 'distance_thresh' is set to 60 meters to encompass vehicles in the immediate vicinity during traffic.
+ego_near_lane_changer = near_objects(
+    track_candidates=ego_vehicle,
+    related_candidates=lane_changing_vehicles,
+    log_dir=log_dir,
+    distance_thresh=60,  # Lane-changing vehicle must be within 60 meters of the ego vehicle.
+    min_objects=1        # At least one lane-changing vehicle must be present.
+)
+
+# Step 6: Combine both conditions to find instances where the ego vehicle is in dense traffic AND
+# there are lane-changing vehicles present.
+# The 'scenario_and' function ensures that both conditions (`ego_in_dense_traffic` and `ego_near_lane_changer`)
+# are met for the ego vehicle at the same timestamps.
+ego_in_dense_traffic_with_lc_vehicles = scenario_and([
+    ego_in_dense_traffic,
+    ego_near_lane_changer
+])
+
+# Output the identified scenario instances to a file.
+# The 'output_scenario' function formats the results for evaluation.
+output_scenario(ego_in_dense_traffic_with_lc_vehicles, description, log_dir, output_dir)

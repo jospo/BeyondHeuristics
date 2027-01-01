@@ -1,0 +1,28 @@
+# Define the description for the scenario
+
+# 1. Get the ego vehicle
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Identify when the ego vehicle is changing lanes
+ego_changing_lanes = changing_lanes(ego_vehicle, log_dir)
+
+# 3. Get all construction-related objects
+construction_cones = get_objects_of_category(log_dir, category='CONSTRUCTION_CONE')
+construction_barrels = get_objects_of_category(log_dir, category='CONSTRUCTION_BARREL')
+
+# 4. Combine all construction-related objects into a single dictionary
+# This represents the "construction zone"
+construction_zone_objects = scenario_or([construction_cones, construction_barrels])
+
+# 5. Check if the ego vehicle, while changing lanes, is near any construction zone objects
+# A distance threshold of 20 meters is chosen as a reasonable definition of "near" a construction zone.
+# We require at least one construction object to be near.
+ego_near_construction = near_objects(ego_changing_lanes, construction_zone_objects, log_dir, distance_thresh=20, min_objects=1)
+
+# 6. The final scenario is when the ego vehicle is changing lanes AND is near construction zone objects.
+# Since `ego_near_construction` already filters `ego_changing_lanes` based on proximity to construction objects,
+# the result of `ego_near_construction` directly represents the desired scenario.
+final_scenario = ego_near_construction
+
+# Output the scenario
+output_scenario(final_scenario, description, log_dir, output_dir)

@@ -1,0 +1,88 @@
+
+# 1. Get the ego vehicle, which is the primary object of interest for this scenario.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Get all truck and bicycle objects, which will be the "related candidates" for the "between" condition.
+trucks = get_objects_of_category(log_dir, category='TRUCK')
+bicycles = get_objects_of_category(log_dir, category='BICYCLE')
+
+# 3. Identify when the ego vehicle is actively changing lanes.
+ego_changing_lanes = changing_lanes(ego_vehicle, log_dir)
+
+# 4. Identify when the ego vehicle is approaching a pedestrian crossing.
+# "Approaching" suggests a certain distance to the crossing, not necessarily being on it.
+# A `within_distance` of 15 meters is chosen to represent "approaching".
+ego_approaching_ped_crossing = at_pedestrian_crossing(ego_vehicle, log_dir, within_distance=15)
+
+# 5. Combine the conditions: the ego vehicle must be both changing lanes AND approaching a pedestrian crossing.
+# This ensures that the subsequent checks for "between" objects only apply during these specific critical moments.
+ego_lane_change_and_near_ped_crossing = scenario_and([ego_changing_lanes, ego_approaching_ped_crossing])
+
+# 6. Now, check if, during these combined events, the ego vehicle is "between" a truck and a bicycle.
+# "Between" implies one vehicle is on the left and the other on the right, relative to the ego vehicle.
+# We will define "between" using `has_objects_in_relative_direction` with specific lateral and longitudinal thresholds.
+# A `lateral_thresh` of 3 meters is used to consider objects in adjacent lanes or very close laterally.
+# A `within_distance` of 15 meters allows for the truck/bicycle to be slightly ahead or behind the ego,
+# which is common during a dynamic lane change maneuver.
+
+# Condition A: Ego has a truck to its left AND a bicycle to its right.
+ego_has_truck_left = has_objects_in_relative_direction(
+    ego_lane_change_and_near_ped_crossing, # Filter based on the previously identified critical moments
+    trucks,
+    log_dir,
+    direction='left',
+    min_number=1, # At least one truck
+    max_number=1, # And exactly one truck to avoid false positives with multiple trucks
+    within_distance=15, # Truck must be longitudinally close to the ego
+    lateral_thresh=3 # Truck must be laterally close (e.g., in the adjacent left lane)
+)
+
+ego_has_bicycle_right = has_objects_in_relative_direction(
+    ego_lane_change_and_near_ped_crossing, # Filter based on the previously identified critical moments
+    bicycles,
+    log_dir,
+    direction='right',
+    min_number=1, # At least one bicycle
+    max_number=1, # And exactly one bicycle
+    within_distance=15, # Bicycle must be longitudinally close to the ego
+    lateral_thresh=3 # Bicycle must be laterally close (e.g., in the adjacent right lane)
+)
+
+# Combine Condition A: The ego vehicle must satisfy both having a truck left AND a bicycle right simultaneously.
+condition_between_truck_left_bicycle_right = scenario_and([ego_has_truck_left, ego_has_bicycle_right])
+
+# Condition B: Ego has a bicycle to its left AND a truck to its right (the inverse configuration).
+ego_has_bicycle_left = has_objects_in_relative_direction(
+    ego_lane_change_and_near_ped_crossing,
+    bicycles,
+    log_dir,
+    direction='left',
+    min_number=1,
+    max_number=1,
+    within_distance=15,
+    lateral_thresh=3
+)
+
+ego_has_truck_right = has_objects_in_relative_direction(
+    ego_lane_change_and_near_ped_crossing,
+    trucks,
+    log_dir,
+    direction='right',
+    min_number=1,
+    max_number=1,
+    within_distance=15,
+    lateral_thresh=3
+)
+
+# Combine Condition B: The ego vehicle must satisfy both having a bicycle left AND a truck right simultaneously.
+condition_between_bicycle_left_truck_right = scenario_and([ego_has_bicycle_left, ego_has_truck_right])
+
+# 7. The ego vehicle is considered "between a truck and a bicycle" if either Condition A OR Condition B is met.
+# This provides flexibility for the exact arrangement of the truck and bicycle around the ego vehicle.
+final_ego_scenario = scenario_or([
+    condition_between_truck_left_bicycle_right,
+    condition_between_bicycle_left_truck_right
+])
+
+# Output the identified instances of the ego vehicle meeting all specified criteria.
+output_scenario(final_ego_scenario, description, log_dir, output_dir)

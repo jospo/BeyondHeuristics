@@ -1,0 +1,79 @@
+
+# Get all vehicle objects from the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# To ensure we are capturing dynamic interactions and avoid false positives from parked or off-road vehicles,
+# filter for vehicles that are both in motion (not stationary) and located on a road.
+moving_vehicles_on_road = scenario_and([
+    scenario_not(stationary)(all_vehicles, log_dir),
+    on_road(all_vehicles, log_dir)
+])
+
+# The `being_crossed_by` function identifies objects (track_candidates) that are *being crossed*
+# by other objects (related_candidates).
+# The description "vehicle crossing path of another vehicle" implies identifying the vehicle that *is doing the crossing*.
+# To achieve this, we use `reverse_relationship` which swaps the roles, making the `related_candidates`
+# (the crossing vehicles) the top-level tracks in the output.
+
+# We will consider all cardinal directions for a crossing event to capture various scenarios
+# like cutting off, overtaking, or turning across paths.
+# `forward_thresh` and `lateral_thresh` define the spatial extent for a crossing event.
+# The default values (10m forward, 5m lateral) are generally suitable for detecting a path crossing.
+
+# 1. Identify vehicles that are crossing in front of another vehicle.
+#    Here, the 'track_candidates' (in the original `being_crossed_by` context) are being crossed in their 'forward' direction.
+#    `reverse_relationship` will return the 'related_candidates' (the crossing vehicles).
+crossing_in_front_vehicles = reverse_relationship(being_crossed_by)(
+    moving_vehicles_on_road,  # These are the vehicles potentially doing the crossing
+    moving_vehicles_on_road,  # These are the vehicles potentially being crossed
+    log_dir,
+    direction='forward',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# 2. Identify vehicles that are crossing behind another vehicle.
+#    This might capture scenarios like a vehicle reversing into another's path or complex maneuvers.
+crossing_behind_vehicles = reverse_relationship(being_crossed_by)(
+    moving_vehicles_on_road,
+    moving_vehicles_on_road,
+    log_dir,
+    direction='backward',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# 3. Identify vehicles that are crossing from the left side of another vehicle.
+#    This could represent an overtaking maneuver from the left, or a vehicle turning left across another.
+crossing_left_side_vehicles = reverse_relationship(being_crossed_by)(
+    moving_vehicles_on_road,
+    moving_vehicles_on_road,
+    log_dir,
+    direction='left',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# 4. Identify vehicles that are crossing from the right side of another vehicle.
+#    This could represent an overtaking maneuver from the right, or a vehicle turning right across another.
+crossing_right_side_vehicles = reverse_relationship(being_crossed_by)(
+    moving_vehicles_on_road,
+    moving_vehicles_on_road,
+    log_dir,
+    direction='right',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# Combine all identified sets of crossing vehicles using `scenario_or`.
+# The final `vehicles_crossing_path` dictionary will contain the UUIDs of vehicles
+# that have crossed the path of another vehicle, along with the timestamps of these events.
+vehicles_crossing_path = scenario_or([
+    crossing_in_front_vehicles,
+    crossing_behind_vehicles,
+    crossing_left_side_vehicles,
+    crossing_right_side_vehicles
+])
+
+# Output the identified scenario.
+output_scenario(vehicles_crossing_path, description, log_dir, output_dir)

@@ -1,0 +1,73 @@
+
+# 1. Get all wheeled riders and filter for those that are actively moving.
+# Stationary objects may have a velocity up to 0.5 m/s due to annotation jitter,
+# so we set min_velocity to 0.5 to ensure actual movement.
+all_wheeled_riders = get_objects_of_category(log_dir, category='WHEELED_RIDER')
+moving_wheeled_riders = has_velocity(all_wheeled_riders, log_dir, min_velocity=0.5)
+
+# 2. Get all vehicles and filter for those that are moving and on the road.
+# This ensures we consider relevant traffic, excluding parked cars or vehicles off-road.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+moving_vehicles_on_road = scenario_and([
+    on_road(all_vehicles, log_dir),
+    scenario_not(stationary)(all_vehicles, log_dir),
+    has_velocity(all_vehicles, log_dir, min_velocity=0.5)
+])
+
+# 3. Identify moving wheeled riders that are actively crossing the path of any moving vehicle.
+# The `being_crossed_by` function returns track_candidates that are being crossed.
+# To find related_candidates (wheeled riders) that are doing the crossing, we use `reverse_relationship`.
+# The default `direction='forward'` implies crossing in front of the vehicle.
+# `forward_thresh` and `lateral_thresh` for `being_crossed_by` define the zone around the vehicle
+# where the crossing event is detected. Default values are typically sufficient for a general crossing.
+wheeled_riders_crossing_vehicles = reverse_relationship(being_crossed_by)(
+    moving_vehicles_on_road,
+    moving_wheeled_riders,
+    log_dir
+)
+
+# 4. Filter these crossing wheeled riders to ensure they are "between" moving vehicles.
+# This means there must be at least one moving vehicle to their left AND at least one to their right.
+# We use `has_objects_in_relative_direction` where the `track_candidates` are the crossing wheeled riders
+# and `related_candidates` are the other moving vehicles on the road.
+
+# Define proximity thresholds for "between":
+# `within_distance`: Max longitudinal distance for a vehicle to be considered "next" to the rider.
+#   A value of 5m means the vehicle is roughly alongside the rider, not too far ahead or behind.
+# `lateral_thresh`: Max lateral distance for a vehicle to be considered "next" to the rider.
+#   A value of 3m ensures the vehicle is in an adjacent lane or close enough to define a tight gap.
+
+# Wheeled riders that have a moving vehicle to their left
+riders_with_vehicle_left = has_objects_in_relative_direction(
+    wheeled_riders_crossing_vehicles,
+    moving_vehicles_on_road,
+    log_dir,
+    direction='left',
+    min_number=1,
+    max_number=1,  # Only need one vehicle to the left
+    within_distance=5,
+    lateral_thresh=3
+)
+
+# Wheeled riders that have a moving vehicle to their right
+riders_with_vehicle_right = has_objects_in_relative_direction(
+    wheeled_riders_crossing_vehicles,  # Use the same set of crossing riders
+    moving_vehicles_on_road,
+    log_dir,
+    direction='right',
+    min_number=1,
+    max_number=1,  # Only need one vehicle to the right
+    within_distance=5,
+    lateral_thresh=3
+)
+
+# 5. Combine the conditions: a wheeled rider is "crossing between moving vehicles" if they are
+# crossing a vehicle AND have another moving vehicle to their left AND to their right
+# at the same timestamps.
+riders_crossing_between_vehicles = scenario_and([
+    riders_with_vehicle_left,
+    riders_with_vehicle_right
+])
+
+# Output the identified scenario.
+output_scenario(riders_crossing_between_vehicles, description, log_dir, output_dir)

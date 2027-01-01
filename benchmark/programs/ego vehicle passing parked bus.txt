@@ -1,0 +1,55 @@
+
+# 1. Get the ego vehicle.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Ensure the ego vehicle is actively moving.
+# Using scenario_not(stationary) to define 'moving' is consistent with provided examples.
+moving_ego_vehicle = scenario_not(stationary)(ego_vehicle, log_dir)
+
+# 3. Get all objects belonging to the 'BUS' category.
+buses = get_objects_of_category(log_dir, category='BUS')
+
+# 4. Filter the buses to include only those that are stationary (parked).
+# The 'stationary' function is specifically designed to distinguish parked vehicles.
+parked_buses = stationary(buses, log_dir)
+
+# 5. Identify when the moving ego vehicle passes a parked bus.
+# The 'being_crossed_by' function detects when a 'related_candidate' (ego vehicle)
+# crosses the midplane of a 'track_candidate' (parked bus).
+# Since we want to find instances of the *ego vehicle* performing the passing,
+# we use 'reverse_relationship' to swap the roles: the ego vehicle becomes the
+# top-level track candidate in the output, and the parked buses become the related candidates.
+
+# A vehicle can pass another vehicle on its left or right side. We need to check both.
+
+# Case A: Ego vehicle passes on the left side of the parked bus (from the bus's perspective).
+# The 'direction="left"' specifies that the midplane extending from the bus's left side is crossed.
+# 'forward_thresh=10' (default) is appropriate for covering the length of a typical bus
+# during a passing maneuver, ensuring the ego vehicle is alongside the bus.
+# 'lateral_thresh=5' (default) allows for passing in an adjacent lane or close proximity.
+ego_passing_bus_left = reverse_relationship(being_crossed_by)(
+    parked_buses,
+    moving_ego_vehicle,
+    log_dir,
+    direction='left',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# Case B: Ego vehicle passes on the right side of the parked bus (from the bus's perspective).
+# Similarly, 'direction="right"' specifies the midplane extending from the bus's right side.
+ego_passing_bus_right = reverse_relationship(being_crossed_by)(
+    parked_buses,
+    moving_ego_vehicle,
+    log_dir,
+    direction='right',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# 6. Combine the results from both passing directions (left and right).
+# 'scenario_or' merges the timestamps and related objects from both scenarios.
+ego_vehicle_passing_parked_bus = scenario_or([ego_passing_bus_left, ego_passing_bus_right])
+
+# 7. Output the identified scenario.
+output_scenario(ego_vehicle_passing_parked_bus, description, log_dir, output_dir)

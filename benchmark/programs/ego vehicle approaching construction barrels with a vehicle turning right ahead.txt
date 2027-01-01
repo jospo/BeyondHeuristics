@@ -1,0 +1,62 @@
+
+# 1. Get the ego vehicle. This will be the primary track candidate for the scenario.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Get all construction barrels in the dataset.
+construction_barrels = get_objects_of_category(log_dir, category='CONSTRUCTION_BARREL')
+
+# 3. Determine when the ego vehicle is approaching construction barrels.
+#    First, identify construction barrels that are forward of the ego vehicle.
+#    A 'within_distance' of 50 meters is chosen as a reasonable range for "approaching".
+barrels_forward_of_ego = get_objects_in_relative_direction(
+    track_candidates=ego_vehicle,
+    related_candidates=construction_barrels,
+    log_dir=log_dir,
+    direction='forward',
+    within_distance=50
+)
+
+#    Next, filter to ensure the ego vehicle's velocity vector is actually heading towards these barrels.
+#    This helps avoid false positives where barrels are just in front but the ego is stationary or moving away.
+#    The 'max_distance' is kept consistent with the previous step.
+ego_heading_toward_barrels = heading_toward(
+    track_candidates=ego_vehicle,
+    related_candidates=barrels_forward_of_ego, # Use the filtered barrels as the target
+    log_dir=log_dir,
+    max_distance=50
+)
+
+# 4. Identify vehicles that are turning right and are ahead of the ego vehicle.
+#    Get all general vehicles from the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+#    Filter these vehicles to find only those that are performing a right turn.
+turning_right_vehicles = turning(
+    track_candidates=all_vehicles,
+    log_dir=log_dir,
+    direction='right'
+)
+
+#    Now, identify which of these right-turning vehicles are located ahead (forward) of the ego vehicle.
+#    A larger 'within_distance' of 100 meters is used here to capture vehicles that are "ahead"
+#    in a broader sense, as they might be further down the road than immediately "approaching".
+turning_right_vehicles_ahead_of_ego = get_objects_in_relative_direction(
+    track_candidates=ego_vehicle,
+    related_candidates=turning_right_vehicles,
+    log_dir=log_dir,
+    direction='forward',
+    within_distance=100
+)
+
+# 5. Combine all conditions.
+#    The scenario requires both conditions to be met simultaneously for the ego vehicle.
+#    Both `ego_heading_toward_barrels` and `turning_right_vehicles_ahead_of_ego` are scenario dictionaries
+#    where the top-level keys are the UUIDs of the ego vehicle, and values contain related candidates and timestamps.
+#    `scenario_and` will find the intersection of timestamps where both these conditions are true for the ego vehicle.
+ego_scenario = scenario_and([
+    ego_heading_toward_barrels,
+    turning_right_vehicles_ahead_of_ego
+])
+
+# Output the identified scenario instances.
+output_scenario(ego_scenario, description, log_dir, output_dir)

@@ -1,0 +1,34 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects classified as 'VEHICLE'.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Filter these vehicles to find only those that are turning left.
+turning_left_vehicles = turning(vehicles, log_dir, direction='left')
+
+# Step 3: Get all objects classified as 'PEDESTRIAN'.
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# Step 4: Filter pedestrians to find those located at a pedestrian crossing.
+# Setting 'within_distance=0' ensures that the pedestrian is strictly within the boundaries
+# of the pedestrian crossing, not just near it.
+pedestrians_at_crossing = at_pedestrian_crossing(pedestrians, log_dir, within_distance=0)
+
+# Step 5: From the pedestrians at the crossing, filter out those that are stationary.
+# This ensures we are only considering pedestrians who are actively "crossing" (i.e., moving).
+moving_pedestrians_at_crossing = scenario_not(stationary)(pedestrians_at_crossing, log_dir)
+
+# Step 6: Identify the turning-left vehicles that are being crossed by these moving pedestrians.
+# 'being_crossed_by' checks if the 'related_candidates' (pedestrians) cross the 'track_candidates' (vehicles).
+# 'direction="forward"' means the pedestrian is crossing the vehicle's front midplane,
+# which is typical when a pedestrian crosses in front of a turning vehicle at an intersection.
+# Default 'forward_thresh' and 'lateral_thresh' are generally suitable for this interaction.
+vehicles_in_scenario = being_crossed_by(
+    turning_left_vehicles,
+    moving_pedestrians_at_crossing,
+    log_dir,
+    direction='forward'
+)
+
+# Step 7: Output the identified scenario instances.
+output_scenario(vehicles_in_scenario, description, log_dir, output_dir)

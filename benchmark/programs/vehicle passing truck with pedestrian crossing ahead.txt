@@ -1,0 +1,86 @@
+import numpy as np
+from pathlib import Path
+from typing import Literal
+
+# Assume log_dir and output_dir are defined as Path objects
+
+# 1. Identify "vehicle passing truck"
+# A "vehicle" here will be interpreted as a REGULAR_VEHICLE, to distinguish it from a TRUCK.
+# A "truck" will be interpreted as the TRUCK category.
+
+# Get all regular vehicles (potential passers)
+regular_vehicles = get_objects_of_category(log_dir, category='REGULAR_VEHICLE')
+# Get all trucks (potential objects being passed)
+trucks = get_objects_of_category(log_dir, category='TRUCK')
+
+# A vehicle passes a truck if it crosses the truck's lateral midplane.
+# The `being_crossed_by` function identifies `track_candidates` that are being crossed by `related_candidates`.
+# To find the `regular_vehicles` (passers) that are crossing `trucks` (passed objects),
+# we set `trucks` as the `track_candidates` and `regular_vehicles` as the `related_candidates` for `being_crossed_by`.
+# Then, we use `reverse_relationship` to get the `regular_vehicles` that are doing the crossing.
+# `direction='left'` means the passing vehicle crosses the truck's left midplane (passing on the truck's left).
+# `direction='right'` means the passing vehicle crosses the truck's right midplane (passing on the truck's right).
+# `forward_thresh` and `lateral_thresh` define the zone around the truck where the passing event is considered.
+# `forward_thresh=10` means the crossing is detected up to 10m beyond the front/rear of the truck.
+# `lateral_thresh=5` means the crossing is detected within 5m laterally from the truck's sides.
+
+# Identify regular vehicles passing trucks on the truck's left side
+passing_vehicles_on_left = reverse_relationship(being_crossed_by)(
+    trucks,  # These are the objects being passed (original track_candidates)
+    regular_vehicles,  # These are the objects doing the passing (original related_candidates)
+    log_dir,
+    direction='left',       # The passing vehicle crosses the truck's left mid-plane
+    in_direction='either',  # Any direction of crossing the midplane is considered
+    forward_thresh=10,      # Extend the passing zone 10m from the truck's edges
+    lateral_thresh=5        # Max lateral distance for the crossing event
+)
+
+# Identify regular vehicles passing trucks on the truck's right side
+passing_vehicles_on_right = reverse_relationship(being_crossed_by)(
+    trucks,
+    regular_vehicles,
+    log_dir,
+    direction='right',      # The passing vehicle crosses the truck's right mid-plane
+    in_direction='either',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# Combine vehicles passing trucks from either side
+vehicles_passing_trucks = scenario_or([passing_vehicles_on_left, passing_vehicles_on_right])
+
+# To ensure a vehicle is actively "passing" and not merely positioned,
+# filter for vehicles that have a clear velocity. Stationary objects have velocity up to 0.5 m/s.
+# A minimum velocity of 1.0 m/s ensures active movement.
+moving_vehicles_passing_trucks = has_velocity(vehicles_passing_trucks, log_dir, min_velocity=1.0)
+
+# 2. Identify "pedestrian crossing"
+# A "pedestrian crossing" is interpreted as a pedestrian who is on the road and actively moving.
+# Get all pedestrians
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# Filter for pedestrians who are currently on the road
+pedestrians_on_road = on_road(pedestrians, log_dir)
+
+# Filter for pedestrians who are actively moving (velocity > 0.5 m/s to exclude stationary jitter)
+crossing_pedestrians = has_velocity(pedestrians_on_road, log_dir, min_velocity=0.5)
+
+# 3. Find instances where the "vehicle passing truck" has a "pedestrian crossing ahead"
+# We need to filter the `moving_vehicles_passing_trucks` to only include those that have
+# at least one `crossing_pedestrians` in their forward direction.
+# `has_objects_in_relative_direction` returns the `track_candidates` (passing vehicles)
+# that satisfy the condition of having `related_candidates` (crossing pedestrians) in the specified direction.
+
+final_scenario = has_objects_in_relative_direction(
+    moving_vehicles_passing_trucks, # Track candidates: vehicles confirmed to be passing trucks
+    crossing_pedestrians,           # Related candidates: pedestrians confirmed to be crossing
+    log_dir,
+    direction='forward',            # Pedestrians must be ahead of the passing vehicles
+    min_number=1,                   # At least one crossing pedestrian must be ahead
+    within_distance=50              # Pedestrians must be within 50 meters ahead
+)
+
+# Define the description for the scenario
+
+# Output the identified scenario instances
+output_scenario(final_scenario, description, log_dir, output_dir)

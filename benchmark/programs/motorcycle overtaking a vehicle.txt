@@ -1,0 +1,59 @@
+# Define the description for the scenario
+
+# 1. Get all objects of category 'MOTORCYCLE'
+motorcycles = get_objects_of_category(log_dir, category='MOTORCYCLE')
+
+# 2. Get all objects of category 'VEHICLE'.
+# The 'VEHICLE' supercategory does not include 'MOTORCYCLE', so no need to filter them out.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 3. Filter for active (moving) motorcycles.
+# Overtaking implies movement from both the overtaker and the overtaken object.
+active_motorcycles = scenario_not(stationary)(motorcycles, log_dir)
+
+# 4. Filter for active (moving) vehicles.
+active_vehicles = scenario_not(stationary)(vehicles, log_dir)
+
+# 5. Identify motorcycles that are crossing the forward plane of vehicles.
+# The 'being_crossed_by' function identifies objects that *are being crossed*.
+# Since we want to find *motorcycles* that are *doing the crossing* (overtaking),
+# we use 'reverse_relationship' to swap the roles of track_candidates and related_candidates.
+#   - track_candidates (for reverse_relationship's output): active_motorcycles
+#   - related_candidates (for reverse_relationship's output): active_vehicles
+#   - For 'being_crossed_by' internally:
+#     - track_candidates: active_vehicles (the vehicles being crossed)
+#     - related_candidates: active_motorcycles (the motorcycles doing the crossing)
+# 'direction="forward"' means the motorcycle's centroid is crossing the vehicle's forward midplane,
+# implying it's moving from behind the vehicle to in front of it.
+# 'forward_thresh' and 'lateral_thresh' are set based on examples for overtaking.
+# 'in_direction=either' (default) allows for crossing from either side (left or right).
+motorcycles_crossing_vehicles = reverse_relationship(being_crossed_by)(
+    active_motorcycles,
+    active_vehicles,
+    log_dir,
+    direction='forward',
+    forward_thresh=5,  # How far the midplane extends from the edge of the tracked object (vehicle).
+                       # A reasonable value to define the longitudinal extent of the crossing event.
+    lateral_thresh=10  # Maximum lateral distance the related object can be from the tracked object's sides.
+                       # Ensures the motorcycle is passing in close proximity.
+)
+
+# 6. Ensure the motorcycles are heading in the same general direction as the vehicles they are crossing.
+# This helps to filter out false positives where a motorcycle might cross a vehicle's forward plane
+# but isn't actually "overtaking" (e.g., if it's moving perpendicularly or away).
+motorcycles_heading_same_direction_as_vehicles = heading_in_relative_direction_to(
+    active_motorcycles,
+    active_vehicles,
+    log_dir,
+    direction='same'  # Ensures the motorcycle is traveling in a similar direction to the vehicle.
+)
+
+# 7. Combine the conditions: a motorcycle is considered "overtaking" if it is both
+# crossing the forward plane of a vehicle AND generally heading in the same direction as that vehicle.
+motorcycles_overtaking_vehicles = scenario_and([
+    motorcycles_crossing_vehicles,
+    motorcycles_heading_same_direction_as_vehicles
+])
+
+# Output the scenario to the specified directory
+output_scenario(motorcycles_overtaking_vehicles, description, log_dir, output_dir)

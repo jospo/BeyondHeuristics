@@ -1,0 +1,55 @@
+
+# Get all vehicle objects. These are the 'track_candidates' that might be passed.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Get all motorcycle objects. These are the 'related_candidates' that will be doing the passing.
+motorcycles = get_objects_of_category(log_dir, category='MOTORCYCLE')
+
+# Define parameters for detecting a "passing" event using the 'being_crossed_by' function.
+# These thresholds are crucial for precision and avoiding false positives.
+
+# 'forward_thresh': How far the crossing midplane extends from the front/back edges of the tracked vehicle.
+# A value of 2 meters ensures that the motorcycle's centroid crosses the vehicle's side
+# within a reasonable proximity to the vehicle's actual length, indicating a maneuver
+# that is alongside the vehicle, not far ahead or behind.
+pass_forward_thresh = 2  # meters
+
+# 'lateral_thresh': The maximum lateral distance the motorcycle can be from the vehicle's side
+# while still being considered part of the crossing event.
+# A value of 3 meters implies the motorcycle is in a very adjacent space,
+# typically within the same or immediate next lane, which is characteristic of a close passing maneuver.
+# This helps to exclude motorcycles that are simply in a distant adjacent lane and not actively passing.
+pass_lateral_thresh = 3  # meters
+
+# Identify vehicles being crossed by a motorcycle on their left side.
+# This detects instances where a motorcycle's centroid crosses the left half-midplane of a vehicle.
+vehicles_crossed_left = being_crossed_by(
+    track_candidates=vehicles,
+    related_candidates=motorcycles,
+    log_dir=log_dir,
+    direction='left',
+    forward_thresh=pass_forward_thresh,
+    lateral_thresh=pass_lateral_thresh
+)
+
+# Identify vehicles being crossed by a motorcycle on their right side.
+# This detects instances where a motorcycle's centroid crosses the right half-midplane of a vehicle.
+vehicles_crossed_right = being_crossed_by(
+    track_candidates=vehicles,
+    related_candidates=motorcycles,
+    log_dir=log_dir,
+    direction='right',
+    forward_thresh=pass_forward_thresh,
+    lateral_thresh=pass_lateral_thresh
+)
+
+# Combine the results from both left and right crossings using 'scenario_or'.
+# A vehicle is considered "being passed by a motorcycle on either side" if it is crossed
+# by a motorcycle on its left side OR on its right side.
+vehicles_being_passed_by_motorcycle = scenario_or([
+    vehicles_crossed_left,
+    vehicles_crossed_right
+])
+
+# Output the identified scenario instances to the specified output directory.
+output_scenario(vehicles_being_passed_by_motorcycle, description, log_dir, output_dir)

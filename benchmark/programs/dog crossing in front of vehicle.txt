@@ -1,0 +1,30 @@
+# Define the description for the scenario
+
+# Get all vehicle objects from the dataset. These will be the objects that are "being crossed".
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Get all dog objects from the dataset. These will be the objects that are "crossing".
+dogs = get_objects_of_category(log_dir, category='DOG')
+
+# Identify instances where a dog is crossing in front of a vehicle.
+# The `being_crossed_by` function identifies track_candidates that are being crossed by related_candidates.
+# To find the 'dogs' that are doing the crossing, we use `reverse_relationship`.
+# The `track_candidates` for `being_crossed_by` become `vehicles` (the objects being crossed).
+# The `related_candidates` for `being_crossed_by` become `dogs` (the objects doing the crossing).
+# The `direction` is 'forward' as the dog is crossing in front of the vehicle.
+# `in_direction='either'` allows the dog to cross from either the left or right side of the vehicle's front.
+# `forward_thresh=5` means the dog must be within 5 meters in front of the vehicle to be considered crossing.
+# `lateral_thresh=4` means the dog must be within 4 meters laterally from the vehicle's centerline,
+# which encompasses the vehicle's width and a reasonable margin for its immediate path.
+dogs_crossing_in_front_of_vehicle = reverse_relationship(being_crossed_by)(
+    vehicles,
+    dogs,
+    log_dir,
+    direction='forward',
+    in_direction='either',
+    forward_thresh=5,
+    lateral_thresh=4
+)
+
+# Output the identified scenario to the specified directory.
+output_scenario(dogs_crossing_in_front_of_vehicle, description, log_dir, output_dir)

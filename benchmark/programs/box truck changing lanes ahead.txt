@@ -1,0 +1,42 @@
+
+# 1. Get all objects belonging to the 'BOX_TRUCK' category.
+box_trucks = get_objects_of_category(log_dir, category='BOX_TRUCK')
+
+# 2. Filter these box trucks to find those that are actively changing lanes.
+# This operation returns a dictionary containing only the box trucks that are changing lanes,
+# with timestamps indicating when the lane change occurred.
+changing_lane_box_trucks = changing_lanes(box_trucks, log_dir)
+
+# 3. Get the EGO_VEHICLE. This is crucial as "ahead" implies a reference to the ego vehicle.
+# There is typically only one ego vehicle per log.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 4. Identify which of the changing lane box trucks are "ahead" of the ego vehicle.
+# To do this, we rephrase the condition: a box truck is "ahead" of the ego vehicle
+# if, from the box truck's perspective, the ego vehicle is in its "backward" direction.
+#
+# - `track_candidates`: These are the objects we want to identify and return (the box trucks).
+#   So, we use `changing_lane_box_trucks` here.
+# - `related_candidates`: This is the reference object against which the direction is checked (the ego vehicle).
+#   So, we use `ego_vehicle` here.
+# - `direction='backward'`: From the perspective of the `track_candidates` (box trucks), the `related_candidates`
+#   (ego vehicle) must be in the backward direction. This means the box truck is ahead of the ego vehicle.
+# - `min_number=1`: Ensures that at least one ego vehicle (the ego vehicle itself) is detected behind the box truck.
+# - `max_number=1`: Limits the detection to only one ego vehicle, which is appropriate as there's usually only one.
+# - `within_distance=50`: The ego vehicle must be within 50 meters behind the box truck to be considered "ahead"
+#   within a reasonable operational range for autonomous driving.
+# - `lateral_thresh=10`: The ego vehicle must be within 10 meters of the box truck's lateral sides. This helps
+#   ensure the "ahead" relationship is relevant (e.g., in the same or adjacent lanes) and avoids objects far off to the side.
+box_truck_changing_lanes_ahead = get_objects_in_relative_direction(
+    track_candidates=changing_lane_box_trucks,
+    related_candidates=ego_vehicle,
+    log_dir=log_dir,
+    direction='backward',
+    min_number=1,
+    max_number=1,
+    within_distance=50,
+    lateral_thresh=10
+)
+
+# Output the identified scenario to the specified output directory.
+output_scenario(box_truck_changing_lanes_ahead, description, log_dir, output_dir)

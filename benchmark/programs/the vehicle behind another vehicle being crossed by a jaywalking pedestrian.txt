@@ -1,0 +1,55 @@
+# Define the description of the scenario to be found.
+
+# 1. Identify "jaywalking pedestrians".
+# A jaywalking pedestrian is a pedestrian who is on the road but not at a designated pedestrian crossing.
+
+# Get all pedestrian objects from the dataset.
+peds = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# Filter for pedestrians that are currently on a road.
+peds_on_road = on_road(peds, log_dir)
+
+# From the pedestrians on the road, filter out those that are at a pedestrian crossing.
+# The remaining pedestrians are considered jaywalking.
+jaywalking_peds = scenario_not(at_pedestrian_crossing)(peds_on_road, log_dir)
+
+# 2. Identify "another vehicle being crossed by a jaywalking pedestrian".
+# This involves finding vehicles that are actively being crossed by the previously identified jaywalking pedestrians.
+
+# Get all vehicle objects from the dataset (superclass VEHICLE includes cars, trucks, buses, etc.).
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# To ensure precision and avoid static scenarios, filter for vehicles that are moving and in a drivable area.
+# This assumes the "vehicle behind" and "another vehicle" are active participants in traffic.
+vehicles_in_drivable_area = in_drivable_area(vehicles, log_dir)
+active_vehicles = scenario_not(stationary)(vehicles, log_dir)
+moving_vehicles = scenario_and([vehicles_in_drivable_area, active_vehicles])
+
+# Find which of these moving vehicles are being crossed by the jaywalking pedestrians.
+# 'being_crossed_by' takes the track_candidates (vehicles) and related_candidates (pedestrians).
+# The default direction is 'forward', which implies the pedestrian crosses the front half-midplane of the vehicle.
+crossed_vehicles = being_crossed_by(moving_vehicles, jaywalking_peds, log_dir)
+
+# 3. Identify "the vehicle behind" the "another vehicle being crossed".
+# We need to find vehicles that are positioned behind the 'crossed_vehicles'.
+
+# Use 'get_objects_in_relative_direction' to find objects (related_candidates) that are in a specific direction
+# relative to other objects (track_candidates).
+# Here, 'track_candidates' are the 'crossed_vehicles' (the "another vehicle").
+# 'related_candidates' are 'moving_vehicles' (potential candidates for "the vehicle behind").
+# 'direction='backward'' means we are looking for vehicles that are behind the 'crossed_vehicles'.
+# 'max_number=1' ensures we only pick the single closest vehicle directly behind, matching "the vehicle" (singular).
+# 'within_distance=25' sets a reasonable maximum distance for a vehicle to be considered "behind" another in a traffic context.
+behind_crossed_vehicle = get_objects_in_relative_direction(
+    crossed_vehicles,
+    moving_vehicles,
+    log_dir,
+    direction='backward',
+    max_number=1,
+    within_distance=25
+)
+
+# Output the identified scenario instances.
+# The 'behind_crossed_vehicle' dictionary will contain the UUIDs of the vehicles that are behind
+# the vehicles being crossed by jaywalking pedestrians, at the relevant timestamps.
+output_scenario(behind_crossed_vehicle, description, log_dir, output_dir)

@@ -1,0 +1,93 @@
+# The overall description of the scenario:
+# truck being passed by ego vehicle while nearby pedestrians cross between construction barriers
+
+# 1. Identify the 'truck being passed by ego vehicle'
+# First, get all TRUCK objects in the dataset.
+trucks = get_objects_of_category(log_dir, category='TRUCK')
+# Next, get the EGO_VEHICLE object, which is the vehicle collecting the data.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# Identify the trucks that are being passed by the ego vehicle.
+# The `being_crossed_by` function identifies track_candidates that are being crossed by related_candidates.
+# In this case, 'trucks' are the track_candidates and 'ego_vehicle' is the related_candidate.
+# We assume the ego vehicle is passing the truck on its left side.
+# 'direction="left"' specifies the half-midplane extending from the truck's left.
+# 'in_direction="clockwise"' indicates the ego vehicle's crossing direction relative to the truck's midplane,
+# as suggested by examples for overtaking on the left.
+# 'forward_thresh=10' allows the ego to be up to 10 meters ahead or behind the truck's front/rear midplane
+# during the crossing event, covering the length of a typical passing maneuver.
+# 'lateral_thresh=5' defines the lateral distance within which the ego vehicle must remain from the truck's side
+# to be considered part of the crossing event.
+trucks_being_passed_by_ego = being_crossed_by(
+    trucks,
+    ego_vehicle,
+    log_dir,
+    direction='left',
+    in_direction='clockwise',
+    forward_thresh=10,
+    lateral_thresh=5
+)
+
+# 2. Identify 'pedestrians cross between construction barriers'
+# Get all PEDESTRIAN objects.
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+# Get all CONSTRUCTION_CONE objects.
+cones = get_objects_of_category(log_dir, category='CONSTRUCTION_CONE')
+# Get all CONSTRUCTION_BARREL objects.
+barrels = get_objects_of_category(log_dir, category='CONSTRUCTION_BARREL')
+
+# Combine cones and barrels into a single set of 'construction_barriers' using scenario_or.
+construction_barriers = scenario_or([cones, barrels])
+
+# Find pedestrians that have construction barriers to their left side.
+# 'min_number=1' ensures at least one barrier is present.
+# 'within_distance=5' means the barrier must be within 5 meters of the pedestrian.
+# 'lateral_thresh=2' means the barrier must be within 2 meters laterally from the pedestrian's side.
+peds_with_barrier_left = has_objects_in_relative_direction(
+    pedestrians,
+    construction_barriers,
+    log_dir,
+    direction='left',
+    min_number=1,
+    within_distance=5,
+    lateral_thresh=2
+)
+
+# Find pedestrians that have construction barriers to their right side, using similar distance criteria.
+peds_with_barrier_right = has_objects_in_relative_direction(
+    pedestrians,
+    construction_barriers,
+    log_dir,
+    direction='right',
+    min_number=1,
+    within_distance=5,
+    lateral_thresh=2
+)
+
+# A pedestrian is "between" barriers if they have barriers on both their left AND right sides.
+# Combine these two conditions using scenario_and.
+peds_between_barriers = scenario_and([peds_with_barrier_left, peds_with_barrier_right])
+
+# To qualify as "crossing", pedestrians must be in motion.
+# Use has_velocity to filter for pedestrians moving faster than 0.5 m/s (to exclude truly stationary objects and annotation jitter).
+moving_pedestrians = has_velocity(pedestrians, log_dir, min_velocity=0.5)
+
+# Combine the conditions for pedestrians: they must be "between barriers" AND "moving".
+peds_crossing_between_barriers = scenario_and([peds_between_barriers, moving_pedestrians])
+
+# 3. Combine the two main conditions: "truck being passed by ego vehicle WHILE nearby pedestrians cross between construction barriers"
+# This means the trucks identified in step 1 must be "nearby" the crossing pedestrians identified in step 2.
+# We use `near_objects` to find instances where `trucks_being_passed_by_ego` are close to `peds_crossing_between_barriers`.
+# 'distance_thresh=20' defines "nearby" as within 20 meters.
+# 'min_objects=1' ensures at least one qualifying pedestrian is near the truck.
+# The result will be the trucks that meet all conditions at the same timestamps.
+final_trucks_in_scenario = near_objects(
+    trucks_being_passed_by_ego,
+    peds_crossing_between_barriers,
+    log_dir,
+    distance_thresh=20,
+    min_objects=1
+)
+
+# Output the identified scenario. The description should be precise.
+output_scenario(final_trucks_in_scenario, description, log_dir, output_dir)

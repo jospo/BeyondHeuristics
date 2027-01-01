@@ -1,0 +1,28 @@
+# Define the description for the scenario
+
+# 1. Get all vehicles from the dataset
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Get all pedestrians from the dataset
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 3. Filter for vehicles that are stationary (stopped)
+stationary_vehicles = stationary(vehicles, log_dir)
+
+# 4. Filter stationary vehicles to find those located at an intersection
+stopped_vehicles_at_intersection = on_intersection(stationary_vehicles, log_dir)
+
+# 5. Identify which of these 'stopped_vehicles_at_intersection' are being crossed by pedestrians.
+# The 'being_crossed_by' function identifies track_candidates (vehicles) that are being
+# crossed by related_candidates (pedestrians).
+# The default 'direction' is 'forward', which is suitable for pedestrians crossing in front of a vehicle.
+# The default 'forward_thresh' and 'lateral_thresh' are generally robust for this scenario.
+vehicles_being_crossed_by_peds = being_crossed_by(
+    track_candidates=stopped_vehicles_at_intersection,
+    related_candidates=pedestrians,
+    log_dir=log_dir
+)
+
+# Output the scenario, which now contains only the vehicles that meet all conditions:
+# they are stopped, at an intersection, and are being crossed by pedestrians.
+output_scenario(vehicles_being_crossed_by_peds, description, log_dir, output_dir)

@@ -1,0 +1,21 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects of the 'VEHICLE' category
+# This includes cars, trucks, buses, etc., which are all types of vehicles.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Identify vehicles that are turning right
+# The 'turning' function filters track candidates based on their turning direction.
+right_turning_vehicles = turning(vehicles, log_dir, direction='right')
+
+# Step 3: Identify vehicles that are at a stop sign
+# The 'at_stop_sign' function checks if a vehicle is in a lane corresponding to a stop sign
+# and within a certain distance. The default forward_thresh is 10m.
+vehicles_at_stop_sign = at_stop_sign(vehicles, log_dir)
+
+# Step 4: Combine the conditions using scenario_and
+# A vehicle must satisfy BOTH being "turning right" AND "at a stop sign" to match the description.
+vehicle_turning_right_at_stop_sign = scenario_and([right_turning_vehicles, vehicles_at_stop_sign])
+
+# Step 5: Output the identified scenario
+output_scenario(vehicle_turning_right_at_stop_sign, description, log_dir, output_dir)

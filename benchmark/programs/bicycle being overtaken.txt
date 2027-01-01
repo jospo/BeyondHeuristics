@@ -1,0 +1,57 @@
+# Define the description for the scenario
+
+# 1. Get all bicycles. These are the objects that will be *being overtaken*.
+bicycles = get_objects_of_category(log_dir, category='BICYCLE')
+
+# 2. Get all potential overtaking vehicles. The 'VEHICLE' supercategory includes cars, trucks, buses, etc.,
+# which are common types of objects that would overtake a bicycle.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 3. Filter for active (non-stationary) bicycles and vehicles.
+# An overtaking maneuver implies that both the bicycle and the vehicle are in motion.
+active_bicycles = scenario_not(stationary)(bicycles, log_dir)
+active_vehicles = scenario_not(stationary)(vehicles, log_dir)
+
+# 4. Identify bicycles being crossed by vehicles on their left side.
+# The 'being_crossed_by' function detects when a 'related_candidate' (vehicle)
+# crosses a midplane defined by the 'track_candidate' (bicycle).
+# - 'direction="left"': Specifies the midplane on the left side of the bicycle.
+# - 'in_direction="counterclockwise"': Indicates the vehicle's centroid crosses this midplane
+#   in a counterclockwise direction relative to the bicycle's forward axis, typical for a left-side pass.
+# - 'forward_thresh=10': This defines how far along the bicycle's longitudinal axis (forward/backward)
+#   the crossing is considered active. A value of 10 meters is chosen to encompass the full length of a
+#   typical overtaking maneuver, from when the vehicle starts to pull alongside until it is fully ahead.
+# - 'lateral_thresh=2': This sets the maximum lateral distance from the bicycle's side for the
+#   vehicle to be considered "crossing". A value of 2 meters ensures the vehicle is in close proximity,
+#   distinguishing an overtake from simply driving in an adjacent, distant lane.
+overtaken_on_left = being_crossed_by(
+    track_candidates=active_bicycles,
+    related_candidates=active_vehicles,
+    log_dir=log_dir,
+    direction='left',
+    in_direction='counterclockwise',
+    forward_thresh=10,
+    lateral_thresh=2
+)
+
+# 5. Identify bicycles being crossed by vehicles on their right side.
+# This is symmetrical to the left-side overtake, with adjustments for direction.
+# - 'direction="right"': Specifies the midplane on the right side of the bicycle.
+# - 'in_direction="clockwise"': Indicates the vehicle's centroid crosses this midplane
+#   in a clockwise direction, typical for a right-side pass.
+overtaken_on_right = being_crossed_by(
+    track_candidates=active_bicycles,
+    related_candidates=active_vehicles,
+    log_dir=log_dir,
+    direction='right',
+    in_direction='clockwise',
+    forward_thresh=10,
+    lateral_thresh=2
+)
+
+# 6. Combine the results from both left and right overtakes.
+# A bicycle is considered "being overtaken" if a vehicle passes it on either its left or right side.
+bicycles_being_overtaken = scenario_or([overtaken_on_left, overtaken_on_right])
+
+# 7. Output the identified scenario.
+output_scenario(bicycles_being_overtaken, description, log_dir, output_dir)

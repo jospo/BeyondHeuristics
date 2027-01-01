@@ -1,0 +1,20 @@
+# Define the description for the scenario
+
+# 1. Get all objects of the 'VEHICLE' category
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Identify vehicles that are changing lanes
+# The changing_lanes function returns a scenario dictionary of vehicles that are performing lane changes
+changing_lane_vehicles = changing_lanes(vehicles, log_dir)
+
+# 3. Identify vehicles that are on an intersection
+# The on_intersection function returns a scenario dictionary of vehicles that are on an intersection
+vehicles_on_intersection = on_intersection(vehicles, log_dir)
+
+# 4. Combine the conditions: a vehicle must be *both* changing lanes *and* on an intersection
+# The scenario_and function takes a list of scenario dictionaries and returns a new dictionary
+# containing only the tracks and timestamps that are present in all input dictionaries.
+lane_changing_vehicles_on_intersection = scenario_and([changing_lane_vehicles, vehicles_on_intersection])
+
+# 5. Output the resulting scenario
+output_scenario(lane_changing_vehicles_on_intersection, description, log_dir, output_dir)

@@ -1,0 +1,65 @@
+# Define the description for the scenario
+
+# 1. Get the ego vehicle (the data-collecting vehicle)
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Ensure the ego vehicle is moving
+# Stationary objects can have velocity up to 0.5 m/s due to jitter.
+# Setting min_velocity to 1.0 m/s ensures the ego vehicle is actively in motion.
+moving_ego = has_velocity(ego_vehicle, log_dir, min_velocity=1.0)
+
+# 3. Get all motorcycles in the dataset
+motorcycles = get_objects_of_category(log_dir, category='MOTORCYCLE')
+
+# 4. Filter for motorcycles that are stationary (parked)
+parked_motorcycles = stationary(motorcycles, log_dir)
+
+# 5. Identify instances where the ego vehicle is passing a parked motorcycle.
+# We use 'being_crossed_by' in conjunction with 'reverse_relationship'.
+# 'being_crossed_by(A, B)' identifies 'A' objects that are being crossed by 'B' objects.
+# 'reverse_relationship(being_crossed_by)(B, A)' effectively identifies 'A' objects that are
+# doing the crossing of 'B' objects, returning 'A' as the primary track candidate.
+# In our case:
+#   - 'track_candidates' for being_crossed_by will be the 'parked_motorcycles' (the objects being crossed).
+#   - 'related_candidates' for being_crossed_by will be the 'moving_ego' (the object doing the crossing).
+# The 'reverse_relationship' then ensures that the output dictionary contains the 'moving_ego' tracks
+# that performed the passing action.
+
+# Passing on the right side of the parked motorcycle:
+# The 'direction' parameter refers to the midplane of the 'track_candidates' (parked_motorcycles).
+# So, if the ego passes on the right of the motorcycle, the motorcycle's 'right' midplane is crossed.
+# 'forward_thresh' (e.g., 5m) defines how far in front/behind the motorcycle the crossing event is considered.
+# 'lateral_thresh' (e.g., 2m) defines how close laterally the ego vehicle must be to the motorcycle's side.
+# 'in_direction' is set to 'either' to capture crossings regardless of the specific rotational direction,
+# as the primary motion is the ego moving forward.
+ego_passing_motorcycles_right = reverse_relationship(being_crossed_by)(
+    parked_motorcycles,
+    moving_ego,
+    log_dir,
+    direction='right',
+    in_direction='either',
+    forward_thresh=5,  # Ego passing within 5m longitudinally of the motorcycle
+    lateral_thresh=2   # Ego passing within 2m laterally of the motorcycle
+)
+
+# Passing on the left side of the parked motorcycle:
+# Similarly, if the ego passes on the left of the motorcycle, the motorcycle's 'left' midplane is crossed.
+ego_passing_motorcycles_left = reverse_relationship(being_crossed_by)(
+    parked_motorcycles,
+    moving_ego,
+    log_dir,
+    direction='left',
+    in_direction='either',
+    forward_thresh=5,
+    lateral_thresh=2
+)
+
+# 6. Combine the results for passing on either side
+# Use scenario_or to get all instances where the ego vehicle passes a parked motorcycle on either side.
+ego_passing_parked_motorcycle = scenario_or([
+    ego_passing_motorcycles_right,
+    ego_passing_motorcycles_left
+])
+
+# 7. Output the scenario
+output_scenario(ego_passing_parked_motorcycle, description, log_dir, output_dir)

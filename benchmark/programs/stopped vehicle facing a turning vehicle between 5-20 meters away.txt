@@ -1,0 +1,56 @@
+
+# 1. Get all vehicle objects from the dataset
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Identify vehicles that are stopped (stationary)
+# 'stationary' identifies objects that moved less than 2m over their observation period,
+# which aligns with the description of a "stopped vehicle".
+stopped_vehicles = stationary(all_vehicles, log_dir)
+
+# 3. Identify vehicles that are currently turning
+# A turning vehicle can be turning either left or right.
+turning_left_vehicles = turning(all_vehicles, log_dir, direction='left')
+turning_right_vehicles = turning(all_vehicles, log_dir, direction='right')
+# Combine vehicles turning in either direction
+turning_vehicles = scenario_or([turning_left_vehicles, turning_right_vehicles])
+
+# 4. Filter for stopped vehicles that are facing a turning vehicle within 20 meters.
+# The 'facing_toward' function identifies track_candidates (stopped_vehicles) that
+# have related_candidates (turning_vehicles) within their field of view and max_distance.
+# The default `within_angle` of 22.5 degrees is a reasonable definition of "facing toward".
+vehicles_facing_turning_within_20m = facing_toward(
+    track_candidates=stopped_vehicles,
+    related_candidates=turning_vehicles,
+    log_dir=log_dir,
+    max_distance=20
+)
+
+# 5. Identify stopped vehicles that are facing a turning vehicle within 5 meters.
+# These are the vehicles we want to *exclude* to ensure the turning vehicle is *between* 5-20m.
+vehicles_facing_turning_within_5m = facing_toward(
+    track_candidates=stopped_vehicles,
+    related_candidates=turning_vehicles,
+    log_dir=log_dir,
+    max_distance=5
+)
+
+# 6. Use scenario_not to get stopped vehicles that are *not* facing any turning vehicle within 5 meters.
+# This ensures that if a stopped vehicle is facing multiple turning vehicles, and one is closer than 5m,
+# it will be excluded, precisely meeting the "between 5-20 meters away" requirement.
+not_facing_turning_within_5m = scenario_not(facing_toward)(
+    track_candidates=stopped_vehicles,
+    related_candidates=turning_vehicles,
+    log_dir=log_dir,
+    max_distance=5
+)
+
+# 7. Combine the conditions: a stopped vehicle must be facing a turning vehicle within 20m
+# AND not facing any turning vehicle within 5m. This implies the closest turning vehicle it faces
+# (if any) is between 5 and 20 meters away.
+final_result = scenario_and([
+    vehicles_facing_turning_within_20m,
+    not_facing_turning_within_5m
+])
+
+# Output the identified scenarios
+output_scenario(final_result, description, log_dir, output_dir)

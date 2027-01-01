@@ -1,0 +1,17 @@
+# Define the description for the scenario
+
+# Get all vehicle objects from the dataset
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Get all pedestrian objects from the dataset
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# Identify vehicles that are being crossed by pedestrians.
+# 'track_candidates' are the vehicles (the objects being crossed).
+# 'related_candidates' are the pedestrians (the objects doing the crossing).
+# The default parameters for 'direction', 'in_direction', 'forward_thresh',
+# and 'lateral_thresh' are suitable for a general "being crossed by" event.
+crossed_vehicles = being_crossed_by(vehicles, pedestrians, log_dir)
+
+# Output the identified scenario
+output_scenario(crossed_vehicles, description, log_dir, output_dir)

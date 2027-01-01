@@ -1,0 +1,14 @@
+# Define the description for the scenario.
+
+# Get all objects categorized as 'VEHICLE' from the dataset.
+# This includes cars, trucks, buses, etc., which are the relevant objects for lane changes.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Identify which of these vehicles are performing lane changes.
+# The 'changing_lanes' function directly detects these events.
+# By not specifying a 'direction', it will detect both left and right lane changes.
+lane_changes = changing_lanes(vehicles, log_dir)
+
+# Output the identified scenario instances.
+# This saves the results in an evaluation-ready format.
+output_scenario(lane_changes, description, log_dir, output_dir)

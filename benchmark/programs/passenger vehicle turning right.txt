@@ -1,0 +1,13 @@
+# Define the description for the scenario.
+
+# Get all objects that are categorized as 'REGULAR_VEHICLE'.
+# This category typically includes passenger vehicles like cars, vans, pickup trucks, SUVs.
+passenger_vehicles = get_objects_of_category(log_dir, category='REGULAR_VEHICLE')
+
+# Filter the passenger vehicles to find those that are turning right.
+# The 'turning' function takes track_candidates, log_dir, and a direction.
+right_turning_passenger_vehicles = turning(passenger_vehicles, log_dir, direction='right')
+
+# Output the identified scenario.
+# This function saves the results in an evaluation-ready format.
+output_scenario(right_turning_passenger_vehicles, description, log_dir, output_dir)

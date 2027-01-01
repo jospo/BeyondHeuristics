@@ -1,0 +1,40 @@
+# The description is "vehicle being overtaken on the right".
+
+# First, retrieve all objects categorized as 'VEHICLE'.
+# These will serve as both the vehicles being observed (track_candidates)
+# and the potential vehicles performing the overtaking (related_candidates).
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# An overtaking event implies that the vehicle being overtaken is in motion.
+# Filter the 'vehicles' to include only those that are not stationary.
+# These 'moving_vehicles' will be our primary track_candidates.
+moving_vehicles = scenario_not(stationary)(vehicles, log_dir)
+
+# Now, identify which of these 'moving_vehicles' are being crossed by other 'vehicles' on their right side.
+# The `being_crossed_by` function is suitable for detecting such dynamic interactions.
+#
+# - track_candidates: `moving_vehicles` are the objects that we want to check if they are being crossed.
+# - related_candidates: `vehicles` are the objects that might be doing the crossing/overtaking.
+# - direction: 'right' specifies that the crossing event is happening on the right side of the `track_candidates`.
+# - in_direction: 'counterclockwise' is crucial for defining an overtaking maneuver on the right.
+#   According to the interpretation of `being_crossed_by`, for an object to overtake another on the right,
+#   its centroid must cross the midplane extending from the track candidate's right side in a counterclockwise manner.
+#   This implies moving from a position closer to the track candidate's center towards a position further to its right.
+# - forward_thresh: This parameter defines the longitudinal extent of the midplane where the crossing is detected.
+#   A value of 5 meters is chosen to ensure the related vehicle is considered "crossing" as it passes alongside
+#   the length of the track candidate. This helps in capturing the full overtaking maneuver.
+# - lateral_thresh: This parameter defines the lateral width of the crossing zone around the midplane.
+#   A value of 10 meters is used, consistent with similar examples provided, to encompass the typical lateral distance
+#   involved when one vehicle overtakes another, often in an adjacent lane or on a shoulder.
+overtaken_on_right = being_crossed_by(
+    track_candidates=moving_vehicles,
+    related_candidates=vehicles,
+    log_dir=log_dir,
+    direction='right',
+    in_direction='counterclockwise',
+    forward_thresh=5,
+    lateral_thresh=10
+)
+
+# Output the scenario dictionary containing the identified instances of vehicles being overtaken on the right.
+output_scenario(overtaken_on_right, description, log_dir, output_dir)

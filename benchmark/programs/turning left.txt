@@ -1,0 +1,11 @@
+# Define the scenario for vehicles turning left
+
+# Get all vehicles from the dataset
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Filter vehicles that are performing left turns
+# The turning function identifies objects that are turning in the specified direction
+left_turning_vehicles = turning(vehicles, log_dir, direction='left')
+
+# Output the scenario containing vehicles that are turning left
+output_scenario(left_turning_vehicles, description, log_dir, output_dir)

@@ -1,0 +1,42 @@
+
+# 1. Get the ego vehicle, which is the track candidate for our final scenario.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Get all pedestrian objects, these will be the related candidates.
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 3. Identify pedestrians that are actively crossing in front of the ego vehicle.
+#    The `being_crossed_by` function identifies objects that are being crossed.
+#    By using `reverse_relationship`, we flip the perspective to find objects (pedestrians)
+#    that are crossing the `track_candidates` (ego_vehicle).
+#    - `direction="forward"`: The pedestrians must cross the ego vehicle's forward midplane.
+#    - `forward_thresh=15`: The crossing event is considered within 15 meters in front of the ego vehicle.
+#    - `lateral_thresh=5`: The crossing must occur within 5 meters laterally from the ego's center,
+#                          ensuring they are in a relevant path.
+crossing_pedestrians = reverse_relationship(being_crossed_by)(
+    ego_vehicle,
+    pedestrians,
+    log_dir,
+    direction="forward",
+    forward_thresh=15,
+    lateral_thresh=5
+)
+
+# 4. Identify when the ego vehicle is actively moving and heading towards these identified crossing pedestrians.
+#    - `angle_threshold=45`: The ego vehicle's velocity vector must be within 45 degrees of the
+#                              relative position vector to the crossing pedestrian. This allows for
+#                              reasonable approaches without requiring perfect alignment.
+#    - `max_distance=50`: The ego vehicle must be within 50 meters of a crossing pedestrian to be considered
+#                         "approaching".
+#    - `minimum_speed` is 0.5 m/s by default in `heading_toward`, which correctly filters out stationary ego vehicles.
+ego_approaching_crossing_peds = heading_toward(
+    ego_vehicle,
+    crossing_pedestrians,
+    log_dir,
+    angle_threshold=45,
+    max_distance=50
+)
+
+# 5. Output the scenario. The result will be the timestamps when the ego vehicle
+#    is approaching any of the identified crossing pedestrians.
+output_scenario(ego_approaching_crossing_peds, description, log_dir, output_dir)

@@ -1,0 +1,40 @@
+
+# 1. Get all pedestrians from the dataset.
+peds = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 2. Get all vehicles from the dataset.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 3. Filter pedestrians to identify those currently within the boundaries of a pedestrian crossing.
+# `within_distance=0` ensures the pedestrian is directly on the crossing, not just near it.
+peds_at_crosswalk = at_pedestrian_crossing(peds, log_dir, within_distance=0)
+
+# 4. Filter the pedestrians at the crosswalk to ensure they are moving.
+# This differentiates a pedestrian who is actively "crossing" from one who is standing still.
+# A minimum velocity of 0.5 m/s is used to account for annotation jitter,
+# ensuring only genuinely moving objects are considered.
+moving_peds_at_crosswalk = has_velocity(peds_at_crosswalk, log_dir, min_velocity=0.5)
+
+# 5. Identify the pedestrians that are crossing in front of a vehicle.
+# We use `being_crossed_by` to define the crossing event.
+# - `track_candidates` for `being_crossed_by` are `vehicles` (the objects being crossed).
+# - `related_candidates` for `being_crossed_by` are `moving_peds_at_crosswalk` (the objects doing the crossing).
+# - `direction="forward"` specifies that the pedestrian crosses the vehicle's forward midplane,
+#   meaning "in front of" the vehicle.
+# - `forward_thresh=5` means the crossing occurs within 5 meters in front of the vehicle.
+# - `lateral_thresh=3` means the crossing occurs within 3 meters laterally from the vehicle's centerline,
+#   ensuring it's a direct crossing of the vehicle's path.
+# - `reverse_relationship` is used to switch the output. Since `being_crossed_by` normally returns
+#   the `track_candidates` (vehicles in this case), `reverse_relationship` makes it return
+#   the `related_candidates` (pedestrians) that are performing the crossing.
+peds_crossing_in_front_of_vehicle_at_crosswalk = reverse_relationship(being_crossed_by)(
+    vehicles,
+    moving_peds_at_crosswalk,
+    log_dir,
+    direction="forward",
+    forward_thresh=5,
+    lateral_thresh=3
+)
+
+# Output the identified scenario.
+output_scenario(peds_crossing_in_front_of_vehicle_at_crosswalk, description, log_dir, output_dir)

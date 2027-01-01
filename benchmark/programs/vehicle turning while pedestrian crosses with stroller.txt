@@ -1,0 +1,33 @@
+
+# 1. Get all vehicles, pedestrians, and strollers
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+all_pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+all_strollers = get_objects_of_category(log_dir, category='STROLLER')
+
+# 2. Identify vehicles that are turning (either left or right)
+# Using direction=None captures both left and right turns.
+turning_vehicles = turning(all_vehicles, log_dir, direction=None)
+
+# 3. Identify pedestrians who are accompanied by a stroller.
+# A stroller is typically very close to the pedestrian pushing it.
+# We consider a pedestrian "with" a stroller if a stroller is within 1.5 meters of them.
+pedestrians_with_strollers = near_objects(all_pedestrians, all_strollers, log_dir, distance_thresh=1.5, min_objects=1)
+
+# 4. Identify the turning vehicles that are being crossed by these pedestrians with strollers.
+# We define "crossing" as the pedestrian moving across the forward mid-plane of the vehicle.
+# - direction='forward' means the pedestrian crosses in front of the vehicle.
+# - forward_thresh=5: the pedestrian must be within 5 meters in front of the vehicle to be considered crossing.
+# - lateral_thresh=2: the pedestrian must be within 2 meters laterally of the vehicle's sides.
+#   This helps to ensure the crossing happens 'in front' of the vehicle, not just passing by its side at a distance.
+vehicles_crossed_by_peds_with_strollers = being_crossed_by(
+    turning_vehicles,
+    pedestrians_with_strollers,
+    log_dir,
+    direction='forward',
+    forward_thresh=5,
+    lateral_thresh=2
+)
+
+# The output scenario contains the UUIDs of the turning vehicles that were crossed by
+# a pedestrian pushing a stroller, along with the timestamps when this event occurred.
+output_scenario(vehicles_crossed_by_peds_with_strollers, description, log_dir, output_dir)

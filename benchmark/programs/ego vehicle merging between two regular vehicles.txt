@@ -1,0 +1,59 @@
+# Define the description of the scenario
+
+# Step 1: Get the ego vehicle.
+# The ego vehicle is the primary subject of this scenario.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# Step 2: Get all regular vehicles in the dataset.
+# These will be the "two regular vehicles" that the ego vehicle is merging between.
+regular_vehicles = get_objects_of_category(log_dir, category='REGULAR_VEHICLE')
+
+# Step 3: Identify instances where the ego vehicle is actively changing lanes.
+# "Merging" inherently involves a lane change. The `changing_lanes` function
+# without a specified direction ('left' or 'right') captures any lane change.
+ego_changing_lanes = changing_lanes(ego_vehicle, log_dir)
+
+# Step 4: Find timestamps when the ego vehicle (while changing lanes) has a regular vehicle directly in front of it.
+# We use `has_objects_in_relative_direction` to filter the `ego_changing_lanes`
+# based on the presence of `regular_vehicles` in the 'forward' direction.
+# - `min_number=1`, `max_number=1`: Ensures exactly one vehicle is considered in front.
+# - `within_distance=25`: A reasonable maximum distance (in meters) for a vehicle to be "in front" during a merge.
+# - `lateral_thresh=4`: This is crucial for "between". It ensures the front vehicle is laterally
+#   close to the ego, implying it's in the same or an immediately adjacent lane,
+#   which is characteristic of a merging maneuver into a gap.
+ego_has_front_vehicle = has_objects_in_relative_direction(
+    ego_changing_lanes,
+    regular_vehicles,
+    log_dir,
+    direction='forward',
+    min_number=1,
+    max_number=1,
+    within_distance=25,
+    lateral_thresh=4
+)
+
+# Step 5: Find timestamps when the ego vehicle (while changing lanes) has a regular vehicle directly behind it.
+# Similar to the front vehicle, but checking in the 'backward' direction.
+ego_has_rear_vehicle = has_objects_in_relative_direction(
+    ego_changing_lanes,
+    regular_vehicles,
+    log_dir,
+    direction='backward',
+    min_number=1,
+    max_number=1,
+    within_distance=25,
+    lateral_thresh=4
+)
+
+# Step 6: Combine the conditions to find when the ego vehicle is merging BETWEEN two regular vehicles.
+# The `scenario_and` function ensures that all conditions (ego changing lanes,
+# having a front vehicle, AND having a rear vehicle) are met simultaneously
+# for the ego vehicle at the identified timestamps.
+ego_merging_between_vehicles = scenario_and([
+    ego_has_front_vehicle,
+    ego_has_rear_vehicle
+])
+
+# Step 7: Output the scenario results.
+# This will save the identified instances of the ego vehicle merging between two regular vehicles.
+output_scenario(ego_merging_between_vehicles, description, log_dir, output_dir)

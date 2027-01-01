@@ -1,0 +1,14 @@
+# Define the description for the scenario
+
+# Get the ego vehicle from the dataset
+# The ego vehicle is the data collection vehicle
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# Identify when the ego vehicle is changing lanes
+# The 'changing_lanes' function can take a 'direction' argument
+# We want to specifically find instances where the ego vehicle changes lanes to the left
+ego_changing_lanes_left = changing_lanes(ego_vehicle, log_dir, direction='left')
+
+# Output the identified scenario
+# This function will save the results in an evaluation-ready format
+output_scenario(ego_changing_lanes_left, description, log_dir, output_dir)

@@ -1,0 +1,29 @@
+# Define the description for the scenario
+
+# Step 1: Get the ego vehicle from the dataset.
+# The 'EGO_VEHICLE' category specifically refers to the data-collecting vehicle.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# Step 2: Identify timestamps when the ego vehicle is performing a lane change.
+# The 'changing_lanes' function detects lane change events for the specified track candidates.
+ego_changing_lanes = changing_lanes(ego_vehicle, log_dir)
+
+# Step 3: Get all bicycle objects from the dataset.
+# These will serve as the 'related_candidates' to check proximity against.
+bicycles = get_objects_of_category(log_dir, category='BICYCLE')
+
+# Step 4: Filter the changing-lane ego vehicle instances to find those that are near a bicycle.
+# 'near_objects' identifies objects within a specified distance of related candidates.
+# A 'distance_thresh' of 10 meters is chosen as a reasonable definition of "near".
+# 'min_objects' defaults to 1, meaning at least one bicycle must be within the threshold.
+ego_changing_lanes_near_bicycle = near_objects(ego_changing_lanes, bicycles, log_dir, distance_thresh=10)
+
+# Step 5: Further filter the results to include only instances where the ego vehicle is approaching a stop sign.
+# 'at_stop_sign' identifies objects in a lane corresponding to a stop sign and within a given distance.
+# A 'forward_thresh' of 15 meters is used to capture the "approaching" aspect,
+# indicating the vehicle is within 15 meters of a stop sign in its lane.
+ego_changing_lanes_near_bicycle_approaching_stop_sign = at_stop_sign(ego_changing_lanes_near_bicycle, log_dir, forward_thresh=15)
+
+# Step 6: Output the final scenario.
+# This scenario dictionary contains the ego vehicle's UUID and the timestamps when all conditions are met.
+output_scenario(ego_changing_lanes_near_bicycle_approaching_stop_sign, description, log_dir, output_dir)

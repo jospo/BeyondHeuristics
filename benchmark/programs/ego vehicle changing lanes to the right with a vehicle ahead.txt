@@ -1,0 +1,38 @@
+# Define the description for the scenario.
+
+# 1. Get the ego vehicle from the dataset.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Identify instances when the ego vehicle is changing lanes to the right.
+# The 'changing_lanes' function filters the ego_vehicle to only include
+# timestamps where it performs a right lane change.
+ego_changing_lanes_right = changing_lanes(ego_vehicle, log_dir, direction='right')
+
+# 3. Get all other 'VEHICLE' category objects.
+# We assume 'EGO_VEHICLE' is a distinct category from 'VEHICLE', so 'other_vehicles'
+# will not include the ego vehicle itself.
+other_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 4. Filter the ego vehicle (which is already changing lanes to the right)
+# to find instances where there is at least one 'other_vehicle' ahead of it.
+# 'has_objects_in_relative_direction' checks for related candidates in a specific direction
+# relative to the track candidates.
+# - track_candidates: The ego vehicle instances already confirmed to be changing lanes right.
+# - related_candidates: All other vehicles in the scene.
+# - direction='forward': We are looking for vehicles directly ahead of the ego vehicle.
+# - min_number=1: Ensures there is at least one vehicle ahead.
+# - within_distance=50: A reasonable maximum distance to consider a vehicle "ahead"
+#   in an autonomous driving context. This prevents considering very distant objects.
+# The output will be a dictionary of ego vehicle UUIDs and the timestamps when both
+# the lane change and the presence of a vehicle ahead condition are met.
+ego_with_vehicle_ahead_while_changing_lanes = has_objects_in_relative_direction(
+    ego_changing_lanes_right,
+    other_vehicles,
+    log_dir,
+    direction='forward',
+    min_number=1,
+    within_distance=50
+)
+
+# Output the identified scenario instances.
+output_scenario(ego_with_vehicle_ahead_while_changing_lanes, description, log_dir, output_dir)

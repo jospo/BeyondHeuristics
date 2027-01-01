@@ -1,0 +1,91 @@
+import numpy as np
+from pathlib import Path
+from typing import Literal
+
+# Assume log_dir and output_dir are defined as Path objects.
+# For example:
+# log_dir = Path("/path/to/your/log_data")
+# output_dir = Path("/path/to/your/output_data")
+
+
+# 1. Get all objects of category 'VEHICLE'.
+# This includes cars, trucks, buses, etc., which are relevant for this scenario.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Filter for moving vehicles.
+# This ensures that all involved vehicles (the one being overtaken, the overtaking one,
+# and the one being approached) are actively in motion, avoiding stationary/parked vehicles.
+moving_vehicles = scenario_not(stationary)(all_vehicles, log_dir)
+
+# --- Part 1: Identify vehicles that are being overtaken (V1) ---
+# A vehicle (V1) is being overtaken by another vehicle (V2) if V2 crosses V1's midplane
+# from behind to in front, either on the left or right side.
+# We use `being_crossed_by` to detect this crossing event.
+
+# Overtaking on the left side: V2 passes V1 on V1's left.
+# - `direction='left'`: The midplane for crossing extends from V1's left side.
+# - `in_direction='clockwise'`: V2's centroid crosses this midplane in a clockwise direction relative to V1's forward.
+# - `forward_thresh=5`: The crossing midplane extends 5m from V1's front/rear edges.
+# - `lateral_thresh=5`: V2 must be within 5m laterally of V1 to be considered "overtaking",
+#   which typically covers an adjacent lane.
+vehicles_being_overtaken_left = being_crossed_by(
+    track_candidates=moving_vehicles,
+    related_candidates=moving_vehicles,  # Any moving vehicle can be the overtaking one (V2)
+    log_dir=log_dir,
+    direction='left',
+    in_direction='clockwise',
+    forward_thresh=5,
+    lateral_thresh=5
+)
+
+# Overtaking on the right side: V2 passes V1 on V1's right.
+# - `direction='right'`: The midplane for crossing extends from V1's right side.
+# - `in_direction='counterclockwise'`: V2's centroid crosses this midplane in a counterclockwise direction.
+# - Same `forward_thresh` and `lateral_thresh` for consistency.
+vehicles_being_overtaken_right = being_crossed_by(
+    track_candidates=moving_vehicles,
+    related_candidates=moving_vehicles,  # Any moving vehicle can be the overtaking one (V2)
+    log_dir=log_dir,
+    direction='right',
+    in_direction='counterclockwise',
+    forward_thresh=5,
+    lateral_thresh=5
+)
+
+# Combine vehicles overtaken from either the left or right side.
+# This gives us a scenario dictionary of V1s that are being overtaken.
+V1_overtaken = scenario_or([vehicles_being_overtaken_left, vehicles_being_overtaken_right])
+
+# --- Part 2: From the overtaken vehicles (V1), identify those that are approaching another vehicle (V3) ---
+
+# First, filter `V1_overtaken` to only include those that have at least one other moving vehicle (V3)
+# explicitly in front of them, within a reasonable distance and lateral range.
+# This ensures V3 is a distinct vehicle and positioned ahead of V1.
+V1_has_V3_in_front = has_objects_in_relative_direction(
+    track_candidates=V1_overtaken,  # We only care about V1s that are already being overtaken
+    related_candidates=moving_vehicles,  # Any moving vehicle can be V3
+    log_dir=log_dir,
+    direction='forward',  # V3 must be in front of V1
+    min_number=1,  # At least one vehicle in front
+    within_distance=100,  # V3 must be within 100 meters to be considered "approaching"
+    lateral_thresh=10  # V3 can be in the same or adjacent lanes (e.g., ~2-3 lane widths)
+)
+
+# Second, from the vehicles identified in `V1_has_V3_in_front`, check if they are
+# actively "heading toward" any of the `moving_vehicles` (which includes the V3s in front).
+# The `heading_toward` function uses velocity vectors and relative positions,
+# naturally focusing on objects generally ahead for forward-moving vehicles.
+# - `angle_threshold`: Max angular difference between V1's velocity vector and the vector to V3.
+# - `minimum_speed`: Ensures V1 is actively moving towards V3.
+# - `max_distance`: Consistent with `within_distance` above, V3 must be within this range.
+final_scenario_vehicles = heading_toward(
+    track_candidates=V1_has_V3_in_front,  # Filter these V1s further based on heading
+    related_candidates=moving_vehicles,  # Any moving vehicle could be the V3 being approached
+    log_dir=log_dir,
+    angle_threshold=22.5,  # Default, good for "heading toward"
+    minimum_speed=1.0,     # V1 must be moving at a reasonable speed towards V3
+    max_distance=100       # Consistent with the range for having V3 in front
+)
+
+# Output the identified scenario.
+output_scenario(final_scenario_vehicles, description, log_dir, output_dir)

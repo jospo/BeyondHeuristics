@@ -1,0 +1,59 @@
+# Define the scenario description
+
+# 1. Get the ego vehicle. This will be the primary track candidate for the final output.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Get all other vehicles (i.e., any VEHICLE that is not the ego vehicle).
+#    This set will be used as potential 'followed' vehicles and 'overtaking' vehicles.
+all_vehicles_superclass = get_objects_of_category(log_dir, category='VEHICLE')
+other_vehicles = scenario_not(is_category)(all_vehicles_superclass, log_dir, category='EGO_VEHICLE')
+
+# 3. Filter for moving 'other_vehicles'. Stationary vehicles cannot be actively
+#    overtaken or be following another vehicle in the context of this scenario.
+moving_other_vehicles = scenario_not(stationary)(other_vehicles, log_dir)
+
+# 4. Identify vehicles that are being followed by the ego vehicle.
+#    We use `reverse_relationship(following)` to make the 'followed' vehicles
+#    the top-level track candidates. This allows us to combine them with other conditions.
+#    The result will be a dictionary like {'followed_vehicle_uuid': {'ego_uuid': [timestamps]}}.
+followed_by_ego_detailed = reverse_relationship(following)(moving_other_vehicles, ego_vehicle, log_dir)
+
+# 5. Identify vehicles (from `moving_other_vehicles`) that are being overtaken on their right side
+#    by another `moving_other_vehicles`.
+#    The `track_candidates` are the vehicles being overtaken.
+#    The `related_candidates` are the vehicles doing the overtaking.
+#    - `direction='right'` specifies that the crossing occurs on the right side of the track candidate.
+#    - `in_direction='clockwise'` indicates the related candidate is crossing from behind to in front,
+#      which is typical for an overtaking maneuver.
+#    - `forward_thresh` and `lateral_thresh` define the spatial extent for the crossing event.
+#      These values ensure the overtaking vehicle is sufficiently near the 'overtaken' vehicle.
+#    The result will be a dictionary like {'overtaken_vehicle_uuid': {'overtaking_vehicle_uuid': [timestamps]}}.
+overtaken_on_right_detailed = being_crossed_by(
+    moving_other_vehicles,
+    moving_other_vehicles,  # The overtaking vehicle is also a 'moving_other_vehicle'
+    log_dir,
+    direction='right',
+    in_direction='clockwise',
+    forward_thresh=5,   # The crossing plane extends 5m forward from the front of the tracked object
+    lateral_thresh=10   # The lateral extent for considering the crossing, ensuring proximity
+)
+
+# 6. Find the common vehicles that are both 'being followed by the ego' AND 'being overtaken on the right'.
+#    `scenario_and` combines scenario dictionaries based on their top-level track UUIDs
+#    and the intersection of their timestamps. Any nested related candidate information is typically
+#    flattened or lost at this step, but the `common_vehicle_uuid` and its timestamps are preserved.
+#    The result is a dictionary like {'common_vehicle_uuid': [common_timestamps]},
+#    where 'common_vehicle_uuid' represents a vehicle fulfilling both conditions.
+followed_and_overtaken_common_tracks = scenario_and([followed_by_ego_detailed, overtaken_on_right_detailed])
+
+# 7. Finally, filter the ego vehicle to identify timestamps when it is 'following'
+#    one of the specific vehicles identified in `followed_and_overtaken_common_tracks`.
+#    This ensures that the ego is following precisely a vehicle that is being overtaken on the right.
+ego_following_overtaken_vehicle_on_right = following(
+    ego_vehicle,
+    followed_and_overtaken_common_tracks,
+    log_dir
+)
+
+# Output the identified scenario instances.
+output_scenario(ego_following_overtaken_vehicle_on_right, description, log_dir, output_dir)

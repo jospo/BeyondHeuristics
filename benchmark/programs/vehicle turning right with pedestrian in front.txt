@@ -1,0 +1,35 @@
+# Define the description for the scenario
+
+# 1. Get all vehicle objects from the dataset
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Get all pedestrian objects from the dataset
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 3. Filter the vehicles to find only those that are turning right
+right_turning_vehicles = turning(vehicles, log_dir, direction='right')
+
+# 4. From the right-turning vehicles, identify those that have at least one pedestrian
+# directly in front of them.
+# - 'direction="forward"' ensures the pedestrian is in front of the vehicle.
+# - 'min_number=1' ensures at least one pedestrian is present.
+# - 'within_distance=20': This threshold limits the search to pedestrians within 20 meters
+#   of the vehicle, ensuring they are relevantly "in front" and not too far away.
+# - 'lateral_thresh=1.0': This is crucial for precision. It defines the maximum lateral
+#   distance a pedestrian can be from the sides of the tracked vehicle to be considered
+#   "in front". For a typical vehicle width (e.g., 2m), a lateral_thresh of 1.0m means
+#   the pedestrian must be within a 4m wide corridor (2m vehicle width + 2*1m lateral buffer).
+#   This helps to ensure the pedestrian is in the vehicle's immediate path and not just
+#   off to the side, reducing false positives.
+vehicles_with_peds_in_front = has_objects_in_relative_direction(
+    track_candidates=right_turning_vehicles,
+    related_candidates=pedestrians,
+    log_dir=log_dir,
+    direction='forward',
+    min_number=1,
+    within_distance=20,
+    lateral_thresh=1.0
+)
+
+# Output the identified scenario
+output_scenario(vehicles_with_peds_in_front, description, log_dir, output_dir)

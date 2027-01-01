@@ -1,0 +1,21 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects classified as 'VEHICLE'
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Step 2: Filter these vehicles to find those that are currently changing lanes
+# The 'changing_lanes' function identifies lane change events for tracked objects.
+vehicles_changing_lanes = changing_lanes(vehicles, log_dir)
+
+# Step 3: Filter the initial set of vehicles to find those that are currently on a 'BIKE' lane
+# The 'on_lane_type' function identifies objects on a specific lane type.
+vehicles_in_bike_lane = on_lane_type(vehicles, log_dir, lane_type='BIKE')
+
+# Step 4: Combine the two conditions using 'scenario_and'.
+# We are looking for vehicles that are *both* changing lanes *and* are in a bike lane at the same time.
+# The 'scenario_and' function returns the intersection of tracks and their associated timestamps.
+vehicle_changing_lanes_in_bike_lane = scenario_and([vehicles_changing_lanes, vehicles_in_bike_lane])
+
+# Step 5: Output the identified scenario
+# This function formats and saves the results, and can optionally visualize them.
+output_scenario(vehicle_changing_lanes_in_bike_lane, description, log_dir, output_dir)

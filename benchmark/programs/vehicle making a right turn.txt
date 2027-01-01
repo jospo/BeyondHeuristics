@@ -1,0 +1,13 @@
+# Define the description of the scenario
+
+# Get all objects that are categorized as 'VEHICLE' from the dataset logs
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Filter these vehicles to find only those that are performing a right turn
+# The 'turning' function takes track_candidates, log_dir, and the direction of the turn.
+right_turn_vehicles = turning(vehicles, log_dir, direction='right')
+
+# Output the identified scenario to a file
+# The output_scenario function takes the filtered scenario dictionary, a description,
+# the log directory, and the output directory.
+output_scenario(right_turn_vehicles, description, log_dir, output_dir)

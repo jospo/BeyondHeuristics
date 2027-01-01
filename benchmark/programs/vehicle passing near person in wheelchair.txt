@@ -1,0 +1,36 @@
+# Define the scenario description
+
+# 1. Get all objects of category 'VEHICLE'. These will be our primary tracks of interest.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Get all objects of category 'WHEELCHAIR'. These are the objects the vehicles will be passing.
+wheelchairs = get_objects_of_category(log_dir, category='WHEELCHAIR')
+
+# 3. Identify vehicles that are passing near persons in wheelchairs.
+# The 'being_crossed_by' function detects when a 'related_candidate' crosses the midplane of a 'track_candidate'.
+# In our case, we want to find 'vehicles' (related_candidates in the internal call) that cross 'wheelchairs' (track_candidates in the internal call).
+# Since the description asks for "vehicle passing...", the output should be the vehicles.
+# Therefore, we use 'reverse_relationship' to swap the roles:
+# - The 'track_candidates' for 'being_crossed_by' will be 'wheelchairs' (the objects being crossed).
+# - The 'related_candidates' for 'being_crossed_by' will be 'vehicles' (the objects doing the crossing).
+# - 'reverse_relationship' then ensures the final output dictionary keys are the 'vehicles' (the passers).
+#
+# Parameters for 'being_crossed_by':
+# - 'direction="forward"': The vehicle's centroid crosses the wheelchair's forward-extending half-midplane.
+#                          This accurately captures a vehicle moving past the front/back of a wheelchair.
+# - 'forward_thresh=10': The midplane for the wheelchair extends 10 meters in its forward direction.
+#                        A vehicle crossing this midplane within this range indicates proximity during the passing event.
+# - 'lateral_thresh=3': The related candidate (vehicle) must be within 3 meters laterally of the tracked object's (wheelchair's)
+#                       sides to be considered crossing. This ensures the "near" aspect of the description and
+#                       helps to avoid false positives from vehicles far away.
+vehicle_passing_wheelchair = reverse_relationship(being_crossed_by)(
+    track_candidates=wheelchairs,  # Wheelchairs are the objects that are being crossed.
+    related_candidates=vehicles,   # Vehicles are the objects that are performing the crossing.
+    log_dir=log_dir,
+    direction="forward",           # The vehicle crosses the wheelchair's forward-facing midplane.
+    forward_thresh=10,             # Maximum longitudinal distance for the crossing event to be considered.
+    lateral_thresh=3               # Maximum lateral distance for the crossing event to be considered "near".
+)
+
+# Output the identified scenario.
+output_scenario(vehicle_passing_wheelchair, description, log_dir, output_dir)

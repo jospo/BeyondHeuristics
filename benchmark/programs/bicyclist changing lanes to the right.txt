@@ -1,0 +1,10 @@
+# Define the description for the scenario
+
+# Get all objects that are categorized as 'BICYCLIST'
+bicyclists = get_objects_of_category(log_dir, category='BICYCLIST')
+
+# Filter the bicyclists to find those that are changing lanes to the 'right'
+bicyclist_changing_right_lane = changing_lanes(bicyclists, log_dir, direction='right')
+
+# Output the identified scenario
+output_scenario(bicyclist_changing_right_lane, description, log_dir, output_dir)

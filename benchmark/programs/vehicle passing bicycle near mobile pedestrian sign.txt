@@ -1,0 +1,71 @@
+# Define the description for the scenario
+
+# Get all objects of category VEHICLE
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Get all objects of category BICYCLE
+bicycles = get_objects_of_category(log_dir, category='BICYCLE')
+
+# Get all objects of category MOBILE_PEDESTRIAN_SIGN
+mobile_ped_signs = get_objects_of_category(log_dir, category='MOBILE_PEDESTRIAN_SIGN')
+
+# --- Step 1: Identify vehicles that are passing bicycles ---
+# "Passing" implies a vehicle moving alongside and then ahead of a bicycle.
+# We use 'being_crossed_by' to detect when a bicycle (track_candidate) is being crossed by a vehicle (related_candidate).
+# Since we want the 'vehicle' as the primary object in our output, we apply 'reverse_relationship'.
+# We consider passing on both the left and right sides of the bicycle.
+
+# Define thresholds for what constitutes a "passing" maneuver:
+# forward_thresh: Defines how far the crossing midplane extends from the bicycle's front and rear edges.
+#                 A value of 5 meters allows for the passing event to be registered along the bicycle's length
+#                 and slightly beyond its ends.
+# lateral_thresh: Defines the maximum lateral distance from the bicycle's side for the crossing to be considered.
+#                 A value of 3 meters suggests the vehicle is relatively close to the bicycle,
+#                 typical for a passing maneuver in a lane.
+passing_forward_thresh = 5  # meters
+passing_lateral_thresh = 3  # meters
+
+# Find vehicles that pass bicycles on the bicycle's left side.
+# 'direction="left"' means the vehicle is crossing the bicycle's midplane that extends to its left.
+vehicles_passing_bicycles_left = reverse_relationship(being_crossed_by)(
+    bicycles,
+    vehicles,
+    log_dir,
+    direction='left',
+    forward_thresh=passing_forward_thresh,
+    lateral_thresh=passing_lateral_thresh
+)
+
+# Find vehicles that pass bicycles on the bicycle's right side.
+# 'direction="right"' means the vehicle is crossing the bicycle's midplane that extends to its right.
+vehicles_passing_bicycles_right = reverse_relationship(being_crossed_by)(
+    bicycles,
+    vehicles,
+    log_dir,
+    direction='right',
+    forward_thresh=passing_forward_thresh,
+    lateral_thresh=passing_lateral_thresh
+)
+
+# Combine the results from both left and right passing directions.
+# This gives us all vehicles that are passing any bicycle.
+all_vehicles_passing_bicycles = scenario_or([
+    vehicles_passing_bicycles_left,
+    vehicles_passing_bicycles_right
+])
+
+# --- Step 2: Filter these passing vehicles to be near a mobile pedestrian sign ---
+# We now take the vehicles identified in Step 1 and check if, at the same timestamps they are passing a bicycle,
+# they are also "near" a MOBILE_PEDESTRIAN_SIGN.
+# A 'distance_thresh' of 15 meters is chosen as a reasonable proximity for "near" a sign.
+# 'min_objects=1' ensures at least one mobile pedestrian sign is present nearby.
+vehicles_passing_bicycles_near_sign = near_objects(
+    all_vehicles_passing_bicycles,
+    mobile_ped_signs,
+    log_dir,
+    distance_thresh=15,
+    min_objects=1
+)
+
+# Output the identified scenario, which now precisely matches the description.
+output_scenario(vehicles_passing_bicycles_near_sign, description, log_dir, output_dir)

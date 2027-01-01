@@ -1,0 +1,37 @@
+# Define the description for the scenario
+
+# 1. Get all VEHICLE objects
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Filter for vehicles that are turning right
+right_turning_vehicles = turning(vehicles, log_dir, direction='right')
+
+# 3. Get objects related to a construction zone
+# Get all construction cones
+construction_cones = get_objects_of_category(log_dir, category='CONSTRUCTION_CONE')
+# Get all construction barrels
+construction_barrels = get_objects_of_category(log_dir, category='CONSTRUCTION_BARREL')
+# Get all message board trailers (often found in construction zones)
+message_board_trailers = get_objects_of_category(log_dir, category='MESSAGE_BOARD_TRAILER')
+
+# 4. Combine all construction-related objects into a single dictionary
+# Using scenario_or to include any of these types of objects
+construction_zone_objects = scenario_or([
+    construction_cones,
+    construction_barrels,
+    message_board_trailers
+])
+
+# 5. Find the right-turning vehicles that are near any of the construction zone objects
+# A distance_thresh of 15 meters is chosen as a reasonable definition of "near" a construction zone.
+# min_objects=1 ensures at least one construction object is present.
+turning_vehicles_near_construction = near_objects(
+    right_turning_vehicles,
+    construction_zone_objects,
+    log_dir,
+    distance_thresh=15, # Max distance for considering an object "near"
+    min_objects=1 # At least one construction object must be present
+)
+
+# Output the scenario
+output_scenario(turning_vehicles_near_construction, description, log_dir, output_dir)

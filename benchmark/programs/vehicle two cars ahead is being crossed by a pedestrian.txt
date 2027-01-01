@@ -1,0 +1,75 @@
+# Define the description for the scenario
+
+# 1. Get the ego vehicle to establish a reference point for "ahead"
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Get all vehicles. We'll use the 'VEHICLE' supercategory for broader coverage
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 3. Filter for active vehicles that are in a drivable area and are not stationary.
+# This helps ensure we're looking at moving traffic or vehicles temporarily stopped in traffic,
+# rather than parked cars or vehicles off the road.
+active_vehicles = scenario_and([
+    in_drivable_area(all_vehicles, log_dir),
+    scenario_not(stationary)(all_vehicles, log_dir)
+])
+
+# 4. Identify the first vehicle immediately ahead of the ego vehicle (let's call it V1).
+# We use `reverse_relationship` with `get_objects_in_relative_direction`.
+# The `track_candidates` are `active_vehicles`, and `related_candidates` is `ego_vehicle`.
+# We look for `active_vehicles` that have the `ego_vehicle` 'backward' from them.
+# `max_number=1` ensures we pick only the closest vehicle.
+# `within_distance` sets a reasonable range to find the next vehicle.
+# `lateral_thresh` is crucial here to ensure the vehicle is in the same or an adjacent lane,
+# preventing false positives from vehicles far off to the side. A value of 3.0 meters
+# should capture vehicles directly in front within a typical lane width.
+v1_ahead_of_ego = reverse_relationship(get_objects_in_relative_direction)(
+    active_vehicles,
+    ego_vehicle,
+    log_dir,
+    direction='backward',
+    max_number=1,
+    within_distance=70,  # Max distance to consider a vehicle "ahead"
+    lateral_thresh=3.0   # Max lateral distance for same-lane consideration
+)
+
+# 5. Identify the second vehicle immediately ahead of V1 (let's call it V2).
+# We chain the operation: now V1 acts as the `related_candidates` for finding V2.
+v2_ahead_of_v1 = reverse_relationship(get_objects_in_relative_direction)(
+    active_vehicles,
+    v1_ahead_of_ego,
+    log_dir,
+    direction='backward',
+    max_number=1,
+    within_distance=70,
+    lateral_thresh=3.0
+)
+
+# 6. Identify the third vehicle immediately ahead of V2 (let's call it V3).
+# This V3 is the "vehicle two cars ahead" of the ego vehicle.
+target_vehicle_two_cars_ahead = reverse_relationship(get_objects_in_relative_direction)(
+    active_vehicles,
+    v2_ahead_of_v1,
+    log_dir,
+    direction='backward',
+    max_number=1,
+    within_distance=70,
+    lateral_thresh=3.0
+)
+
+# 7. Get all pedestrian objects.
+pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# 8. Find instances where the `target_vehicle_two_cars_ahead` (V3) is being crossed by a pedestrian.
+# The `being_crossed_by` function identifies when a `related_candidate` (pedestrian) crosses
+# the midplane of a `track_candidate` (the target vehicle).
+# The default `direction='forward'` and `forward_thresh=10` are suitable for a pedestrian
+# crossing in front of the vehicle.
+vehicle_two_cars_ahead_being_crossed_by_ped = being_crossed_by(
+    target_vehicle_two_cars_ahead,
+    pedestrians,
+    log_dir
+)
+
+# 9. Output the identified scenario.
+output_scenario(vehicle_two_cars_ahead_being_crossed_by_ped, description, log_dir, output_dir)

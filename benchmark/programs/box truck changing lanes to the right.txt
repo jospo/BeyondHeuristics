@@ -1,0 +1,14 @@
+# Define the description for the scenario
+
+# Step 1: Get all objects that are categorized as 'BOX_TRUCK'
+# This will return a dictionary where keys are UUIDs of box trucks and values are their timestamps.
+box_trucks = get_objects_of_category(log_dir, category='BOX_TRUCK')
+
+# Step 2: Filter these box trucks to find those that are changing lanes to the right.
+# The 'changing_lanes' function takes track_candidates and a specific direction.
+# It returns a filtered dictionary containing only the objects (and their timestamps) that meet the criteria.
+box_trucks_changing_right = changing_lanes(box_trucks, log_dir, direction='right')
+
+# Step 3: Output the identified scenario instances.
+# The 'output_scenario' function saves the results in an evaluation-ready format.
+output_scenario(box_trucks_changing_right, description, log_dir, output_dir)

@@ -1,0 +1,10 @@
+# Description: vehicle changing lanes to the right
+# Get all objects of the VEHICLE category.
+vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# Identify vehicles that are changing lanes to the right.
+# The 'changing_lanes' function directly supports specifying the direction.
+right_lane_changes = changing_lanes(vehicles, log_dir, direction='right')
+
+# Output the identified scenario.
+output_scenario(right_lane_changes, description, log_dir, output_dir)

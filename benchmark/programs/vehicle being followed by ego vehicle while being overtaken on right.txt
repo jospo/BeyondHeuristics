@@ -1,0 +1,49 @@
+# Define the description for the scenario
+
+# 1. Get the ego vehicle. This will be the reference point for 'following'.
+ego_vehicle = get_objects_of_category(log_dir, category='EGO_VEHICLE')
+
+# 2. Get all other vehicles that could potentially be the 'followed' vehicle or the 'overtaking' vehicle.
+# We start by getting all vehicles (which includes the ego vehicle).
+all_vehicles_including_ego = get_objects_of_category(log_dir, category='VEHICLE')
+# Then, we filter out the ego vehicle to get a set of potential target vehicles and potential overtakers.
+# This ensures the ego vehicle isn't trying to follow itself or overtake itself in this context.
+all_other_vehicles = scenario_not(is_category)(all_vehicles_including_ego, log_dir, 'EGO_VEHICLE')
+
+# 3. Identify vehicles that are being followed by the ego vehicle.
+# The 'following' function identifies when track_candidates are following candidate_uuids.
+# We want to find *which vehicles* are being followed *by the ego vehicle*.
+# So, we use 'reverse_relationship' to swap the roles:
+# - ego_vehicle becomes the 'related_candidates' (the one being followed *by*)
+# - all_other_vehicles become the 'track_candidates' (the ones *being followed*)
+followed_by_ego_vehicles = reverse_relationship(following)(ego_vehicle, all_other_vehicles, log_dir)
+# 'followed_by_ego_vehicles' now contains UUIDs of vehicles that the ego vehicle is following,
+# along with the timestamps when this condition is met.
+
+# 4. From the 'followed_by_ego_vehicles', identify those that are simultaneously being overtaken on the right.
+# The 'being_crossed_by' function identifies when 'track_candidates' are being crossed by 'related_candidates'.
+# - Our 'track_candidates' are the 'followed_by_ego_vehicles'.
+# - Our 'related_candidates' are any vehicle (including the ego, though it's unlikely to be the overtaker in this specific scenario)
+#   that could be performing the overtaking maneuver. Using `all_vehicles_including_ego` is safe here;
+#   the function will only establish a crossing relationship with distinct, moving objects.
+# - 'direction='right'' specifies that the crossing occurs on the right side of the track_candidate.
+# - 'in_direction='counterclockwise'' refers to the relative motion of the 'related_candidate'
+#   as it crosses the 'track_candidate's midplane. For an overtaking on the right, the overtaking vehicle
+#   moves from the left side of the overtaken vehicle to its right side (from the overtaken vehicle's perspective),
+#   which constitutes a counterclockwise motion across the right midplane.
+# - 'forward_thresh' and 'lateral_thresh' define the spatial boundaries for what constitutes a crossing event,
+#   ensuring we capture actual overtaking maneuvers within a reasonable proximity.
+overtaken_on_right_and_followed_by_ego = being_crossed_by(
+    followed_by_ego_vehicles,
+    all_vehicles_including_ego, # Any vehicle could be the overtaker
+    log_dir,
+    direction='right',
+    in_direction='counterclockwise',
+    forward_thresh=5,   # The midplane extends 5m from the front/back edge of the tracked object
+    lateral_thresh=10   # Related object must be within 10m laterally to be considered crossing
+)
+
+# The 'overtaken_on_right_and_followed_by_ego' dictionary now contains only those vehicles that meet both criteria:
+# they are being followed by the ego vehicle AND are being overtaken on their right by another vehicle.
+# This dictionary directly represents the described scenario.
+output_scenario(overtaken_on_right_and_followed_by_ego, description, log_dir, output_dir)

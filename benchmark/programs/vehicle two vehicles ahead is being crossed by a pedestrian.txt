@@ -1,0 +1,46 @@
+
+# Step 1: Get all vehicles and pedestrians in the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+all_pedestrians = get_objects_of_category(log_dir, category='PEDESTRIAN')
+
+# Step 2: Identify vehicles that are being crossed by any pedestrian.
+# These will be our "referred_vehicles" (V_ref) which are being crossed.
+# The `being_crossed_by` function returns the track_candidates (vehicles) that are being crossed.
+referred_vehicles_being_crossed_by_peds = being_crossed_by(all_vehicles, all_pedestrians, log_dir)
+
+# Step 3: Identify the vehicles (V_int) that are immediately behind the "referred_vehicles" (V_ref).
+# V_int will be our track_candidates, and V_ref will be the related_candidates that must be directly in front.
+# We use `has_objects_in_relative_direction` to find vehicles (from all_vehicles) that have
+# exactly one of `referred_vehicles_being_crossed_by_peds` directly in front of them.
+# `max_number=1` ensures it's the immediate vehicle ahead, and `within_distance` and `lateral_thresh`
+# define "directly in front" to be in the same lane and close proximity.
+intermediate_vehicles = has_objects_in_relative_direction(
+    track_candidates=all_vehicles,
+    related_candidates=referred_vehicles_being_crossed_by_peds,
+    log_dir=log_dir,
+    direction='forward',
+    min_number=1,
+    max_number=1,
+    within_distance=15,  # e.g., ~1-2 car lengths
+    lateral_thresh=3     # e.g., within a lane width
+)
+
+# Step 4: Identify the vehicles (V_target) that are immediately behind the "intermediate_vehicles" (V_int).
+# V_target will be our final result. These are the track_candidates, and V_int are the related_candidates
+# that must be directly in front of them.
+# Similar to the previous step, we find vehicles (from all_vehicles) that have
+# exactly one of `intermediate_vehicles` directly in front of them.
+target_vehicles = has_objects_in_relative_direction(
+    track_candidates=all_vehicles,
+    related_candidates=intermediate_vehicles,
+    log_dir=log_dir,
+    direction='forward',
+    min_number=1,
+    max_number=1,
+    within_distance=15,  # e.g., ~1-2 car lengths
+    lateral_thresh=3     # e.g., within a lane width
+)
+
+# Output the scenario, which now contains the "target_vehicles" (V_target)
+# meeting the description: "vehicle two vehicles ahead is being crossed by a pedestrian".
+output_scenario(target_vehicles, description, log_dir, output_dir)

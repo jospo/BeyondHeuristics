@@ -1,0 +1,14 @@
+# Define the description for the scenario
+
+# Get all objects that are categorized as 'TRUCK'
+# This provides a dictionary of all truck UUIDs and their timestamps in the dataset.
+trucks = get_objects_of_category(log_dir, category='TRUCK')
+
+# Filter these trucks to find only those that are changing lanes to the right.
+# The 'changing_lanes' function identifies objects performing lane changes,
+# and we specify 'right' as the direction of interest.
+trucks_changing_lanes_right = changing_lanes(trucks, log_dir, direction='right')
+
+# Output the identified scenario.
+# This function saves the results in an evaluation-ready format.
+output_scenario(trucks_changing_lanes_right, description, log_dir, output_dir)

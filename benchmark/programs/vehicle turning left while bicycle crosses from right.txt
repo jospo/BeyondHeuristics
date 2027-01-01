@@ -1,0 +1,38 @@
+# description: vehicle turning left while bicycle crosses from right
+
+# 1. Get all vehicles in the dataset.
+all_vehicles = get_objects_of_category(log_dir, category='VEHICLE')
+
+# 2. Filter these vehicles to find those that are turning left.
+vehicles_turning_left = turning(all_vehicles, log_dir, direction='left')
+
+# 3. Get all bicycles in the dataset.
+all_bicycles = get_objects_of_category(log_dir, category='BICYCLE')
+
+# 4. Identify vehicles (from the 'vehicles_turning_left' set) that are being crossed by a bicycle.
+#    To ensure the bicycle "crosses from right" of the vehicle:
+#    - 'track_candidates' is 'vehicles_turning_left', as these are the objects whose perspective we care about.
+#    - 'related_candidates' is 'all_bicycles'.
+#    - 'direction="forward"' sets the midplane at the front of the vehicle. A crossing event means the bicycle
+#      moves across this plane (i.e., in front of the vehicle).
+#    - 'in_direction="counterclockwise"' specifies the orientation of the bicycle's movement across this
+#      forward midplane. For a bicycle crossing the front of a vehicle from its right side towards its left,
+#      this movement will be counterclockwise relative to the vehicle's center. If it were coming from the
+#      left, it would be clockwise. This makes the "from right" condition precise.
+#    - 'forward_thresh': The maximum distance the midplane extends from the front of the vehicle.
+#      Setting it to 5 meters ensures the crossing is happening relatively close to the vehicle's immediate path.
+#    - 'lateral_thresh': How far the crossing is considered active past the midplane. The default is usually fine.
+vehicles_being_crossed_by_bicycles_from_right = being_crossed_by(
+    track_candidates=vehicles_turning_left,
+    related_candidates=all_bicycles,
+    log_dir=log_dir,
+    direction='forward',
+    in_direction='counterclockwise',
+    forward_thresh=5, # Bicycle must cross within 5m in front of the vehicle
+    lateral_thresh=5  # Crossing is considered for 5m laterally past the midplane
+)
+
+# The result 'vehicles_being_crossed_by_bicycles_from_right' contains only the vehicles
+# that meet both conditions: they are turning left AND a bicycle is crossing their
+# forward path from their right side.
+output_scenario(vehicles_being_crossed_by_bicycles_from_right, description, log_dir, output_dir)
